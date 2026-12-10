@@ -167,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for key in order {
             guard let entry = grouped[key], let primary = entry.walk ?? entry.idle else { continue }
             sets.append(PalSpriteSet(walk: primary, idle: entry.walk != nil ? entry.idle : nil))
-            if sets.count == 8 { break }
+            if sets.count == 20 { break }
         }
         return sets
     }
@@ -284,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "캐릭터", action: nil, keyEquivalent: "").submenu = themeMenu
 
         let palMenu = NSMenu()
-        for count in [0, 1, 3, 5, 7, 8] {
+        for count in [0, 1, 3, 5, 7, 8, 10] {
             let item = palMenu.addItem(withTitle: "\(count)마리", action: #selector(choosePalCount(_:)), keyEquivalent: "")
             item.tag = count
             item.state = palCount == count ? .on : .off

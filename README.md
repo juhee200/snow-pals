@@ -48,7 +48,15 @@ SnowPals ships with two bundled fan-art themes (**Chiikawa** and **Twinkle Twink
   <td align="center"><img src="Resources/Themes/chiikawa/03_usagi_idle.png" height="72" alt="Usagi"><br><sub>Usagi</sub></td>
   <td align="center"><img src="Resources/Themes/chiikawa/04_shisa_idle.png" height="72" alt="Shisa"><br><sub>Shisa</sub></td>
   <td align="center"><img src="Resources/Themes/chiikawa/05_rakko.png" height="72" alt="Rakko"><br><sub>Rakko</sub></td>
+  <td align="center"><img src="Resources/Themes/chiikawa/06_momonga_walk.png" height="72" alt="Momonga"><br><sub>Momonga</sub></td>
+</tr>
+<tr>
+  <td align="center"><img src="Resources/Themes/chiikawa/07_kurimanju_walk.png" height="72" alt="Kurimanju"><br><sub>Kurimanju</sub></td>
+  <td align="center"><img src="Resources/Themes/chiikawa/08_siren_walk.png" height="72" alt="Siren"><br><sub>Siren</sub></td>
+  <td align="center"><img src="Resources/Themes/chiikawa/09_furuhonya.png" height="72" alt="Furuhonya"><br><sub>Furuhonya</sub></td>
+  <td align="center"><img src="Resources/Themes/chiikawa/10_anoko.png" height="72" alt="Anoko"><br><sub>Anoko</sub></td>
   <td align="center"><img src="Resources/Sweeper/usagi_broom.png" height="72" alt="Usagi Sweeper"><br><sub>Sweeper</sub></td>
+  <td></td>
 </tr>
 </table>
 
@@ -69,7 +77,7 @@ SnowPals ships with two bundled fan-art themes (**Chiikawa** and **Twinkle Twink
 ### Classic & Custom PNGs
 
 - **Classic (Built-in)**: Vector-drawn penguin, fox, and snowman rendered directly in code.
-- **Custom Folder**: Open the character folder from the menu bar (`~/Library/Application Support/SnowPals/Characters`) and add transparent PNGs. Naming pairs `<name>_walk.png` and `<name>_idle.png` enables distinct walking and idle poses (up to 8 characters, loaded alphabetically).
+- **Custom Folder**: Open the character folder from the menu bar (`~/Library/Application Support/SnowPals/Characters`) and add transparent PNGs. Naming pairs `<name>_walk.png` and `<name>_idle.png` enables distinct walking and idle poses (up to 20 characters, loaded alphabetically).
 
 ## Install
 
@@ -114,7 +122,7 @@ Once running, SnowPals appears in the menu bar with no Dock icon.
 | Snowfall | Toggle new snowfall on or off (existing snow remains). |
 | Snow Amount | Light (0.5x) · Normal (1x) · Heavy (2x) |
 | Characters | Switch between Chiikawa, Twinkle Twinkle, Custom Folder, and Classic (also updates the menu bar icon and sweeper character). |
-| Pals (per Display) | 0 · 1 · 3 · 5 · 7 · 8 pals (default: 3). |
+| Pals (per Display) | 0 · 1 · 3 · 5 · 7 · 8 · 10 pals (default: 3). |
 | Open Character Folder | Opens `~/Library/Application Support/SnowPals/Characters` in Finder. |
 | Reload Characters | Reloads PNGs from the custom character folder (falls back to Classic if empty). |
 | Clear Snow | Removes all accumulated snow immediately. |
