@@ -1,0 +1,5 @@
+# Build outputs & local character assets (excluded from Git)
+build/
+Resources/
+.caffold/
+.DS_Store
