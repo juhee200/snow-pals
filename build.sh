@@ -1,7 +1,7 @@
 #!/bin/bash
 # SnowPals.app과 설치용 SnowPals.dmg를 build/ 아래에 만든다.
 # --app-only 옵션을 주면 DMG 생성을 생략하고 SnowPals.app만 빠르게 만든다.
-# --release 옵션을 주면 비공개 Resources/와 로컬 경로를 제외하고 build/release/SnowPals-<버전>.dmg를 만든다.
+# --release 옵션을 주면 로컬 경로를 제외하고 build/release/SnowPals-<버전>.dmg를 만든다.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -46,15 +46,13 @@ if [ "$RELEASE" -eq 0 ]; then
 fi
 /usr/libexec/PlistBuddy -c "Add :SnowPalsBuildTime string $BUILD_TIME" "$APP/Contents/Info.plist" >/dev/null 2>&1 || \
     /usr/libexec/PlistBuddy -c "Set :SnowPalsBuildTime $BUILD_TIME" "$APP/Contents/Info.plist"
-if [ "$RELEASE" -eq 0 ]; then
-    if [ -d Resources/Themes ]; then
-        mkdir -p "$APP/Contents/Resources/Themes"
-        cp -R Resources/Themes/* "$APP/Contents/Resources/Themes/"
-    fi
-    if [ -d Resources/Sweeper ]; then
-        mkdir -p "$APP/Contents/Resources/Sweeper"
-        cp Resources/Sweeper/*.png "$APP/Contents/Resources/Sweeper/"
-    fi
+if [ -d Resources/Themes ]; then
+    mkdir -p "$APP/Contents/Resources/Themes"
+    cp -R Resources/Themes/* "$APP/Contents/Resources/Themes/"
+fi
+if [ -d Resources/Sweeper ]; then
+    mkdir -p "$APP/Contents/Resources/Sweeper"
+    cp Resources/Sweeper/*.png "$APP/Contents/Resources/Sweeper/"
 fi
 
 # 아이콘은 앱이 직접 그린 PNG에서 만든다.

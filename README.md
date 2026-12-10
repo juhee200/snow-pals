@@ -1,95 +1,132 @@
-# SnowPals (눈친구)
+<div align="center">
 
-작성일: 2026-12-10 · 버전: 1.6.0
+# SnowPals
 
-화면에 눈이 내리고, 열어 둔 창의 윗변과 Dock 위에 눈이 쌓이며, 창 위를 캐릭터가 걸어 다니는 macOS 메뉴 막대 앱입니다.
+**Falling snow and walking desktop pals on your macOS windows**
 
-![SnowPals 미리보기](docs/preview.png)
+<img src="docs/preview.png" alt="SnowPals preview showing snow piling up on macOS windows and Dock with small characters walking across window tops" width="100%">
 
-### 내장 캐릭터 & 커스텀 캐릭터 지원
+[Latest Release](https://github.com/juhee200/SnowPals/releases/latest) · [Homebrew Tap](https://github.com/juhee200/homebrew-tap)
 
-![SnowPals 캐릭터 안내](docs/characters.png)
+</div>
 
-> 기본 내장 캐릭터(펭귄·여우·눈사람)로 바로 실행되며, 메뉴의 **캐릭터 그림 폴더 열기**에 배경이 투명한 PNG를 넣으면 내가 원하는 캐릭터로 손쉽게 교체할 수 있습니다.
+---
 
-## 1. 설치
+SnowPals is a lightweight macOS menu bar app that lets snow fall across your screens, accumulate along the tops of open windows and the Dock, and invites cute characters to stroll across your window roofs.
 
-### Homebrew (권장)
+## Characters & Themes
+
+SnowPals ships with two bundled fan-art themes (**Chiikawa** and **Twinkle Twinkle**), a built-in **Classic** set (penguin, fox, snowman), and a **Custom Folder** mode so you can drop in your own transparent PNGs at any time.
+
+### Chiikawa
+
+<table>
+<tr>
+  <td align="center"><img src="Resources/Themes/chiikawa/01_chiikawa_idle.png" height="72" alt="Chiikawa"><br><sub>Chiikawa</sub></td>
+  <td align="center"><img src="Resources/Themes/chiikawa/02_hachiware_idle.png" height="72" alt="Hachiware"><br><sub>Hachiware</sub></td>
+  <td align="center"><img src="Resources/Themes/chiikawa/03_usagi_idle.png" height="72" alt="Usagi"><br><sub>Usagi</sub></td>
+  <td align="center"><img src="Resources/Themes/chiikawa/04_shisa_idle.png" height="72" alt="Shisa"><br><sub>Shisa</sub></td>
+  <td align="center"><img src="Resources/Themes/chiikawa/05_rakko.png" height="72" alt="Rakko"><br><sub>Rakko</sub></td>
+  <td align="center"><img src="Resources/Sweeper/usagi_broom.png" height="72" alt="Usagi Sweeper"><br><sub>Sweeper</sub></td>
+</tr>
+</table>
+
+### Twinkle Twinkle
+
+<table>
+<tr>
+  <td align="center"><img src="Resources/Themes/twinkle/01_star_doll.png" height="72" alt="Star Doll"><br><sub>Star Doll</sub></td>
+  <td align="center"><img src="Resources/Themes/twinkle/02_yellow_fluff.png" height="72" alt="Yellow Fluff"><br><sub>Yellow Fluff</sub></td>
+  <td align="center"><img src="Resources/Themes/twinkle/03_teal_cone.png" height="72" alt="Teal Cone"><br><sub>Teal Cone</sub></td>
+  <td align="center"><img src="Resources/Themes/twinkle/04_black_wizard.png" height="72" alt="Black Wizard"><br><sub>Black Wizard</sub></td>
+  <td align="center"><img src="Resources/Themes/twinkle/05_pastel_fluff.png" height="72" alt="Pastel Fluff"><br><sub>Pastel Fluff</sub></td>
+  <td align="center"><img src="Resources/Themes/twinkle/06_snowman.png" height="72" alt="Snowman"><br><sub>Snowman</sub></td>
+  <td align="center"><img src="Resources/Themes/twinkle/07_rainbow_pom.png" height="72" alt="Rainbow Pom"><br><sub>Rainbow Pom</sub></td>
+</tr>
+</table>
+
+### Classic & Custom PNGs
+
+- **Classic (Built-in)**: Vector-drawn penguin, fox, and snowman rendered directly in code.
+- **Custom Folder**: Open the character folder from the menu bar (`~/Library/Application Support/SnowPals/Characters`) and add transparent PNGs. Naming pairs `<name>_walk.png` and `<name>_idle.png` enables distinct walking and idle poses (up to 8 characters, loaded alphabetically).
+
+## Install
+
+### Homebrew (Recommended)
 
 ```bash
 brew install --cask juhee200/tap/snowpals
 ```
 
-업데이트는 `brew upgrade --cask snowpals`, 삭제는 `brew uninstall --cask snowpals`입니다. 설정과 커스텀 캐릭터 폴더까지 모두 지우려면 `--zap`을 붙입니다.
+> On Homebrew 7+, if prompted to trust the third-party tap, run `brew trust --cask juhee200/tap/snowpals` (or `brew trust juhee200/tap`) and then install.
 
-### DMG 직접 설치
+- **Upgrade**: `brew upgrade --cask snowpals`
+- **Uninstall**: `brew uninstall --cask snowpals` (append `--zap` to also remove preferences and the custom character folder)
 
-1. [GitHub Releases](https://github.com/juhee200/SnowPals/releases)에서 `SnowPals-<버전>.dmg`를 내려받아 엽니다. (직접 빌드한 경우 `build/SnowPals.dmg`)
-2. `SnowPals`를 `Applications` 폴더로 끌어 놓습니다.
-3. 응용 프로그램 폴더에서 `SnowPals`를 실행합니다.
+### Manual DMG Install
 
-실행하면 메뉴 막대에 아이콘이 생깁니다. Dock 아이콘은 없습니다.
+1. Download `SnowPals-<version>.dmg` from [GitHub Releases](https://github.com/juhee200/SnowPals/releases/latest) (or use `build/SnowPals.dmg` after building locally).
+2. Drag `SnowPals.app` into your `Applications` folder.
+3. Launch `SnowPals` from `Applications`.
 
-⚠️ 주의: 이 앱은 Apple 개발자 인증서로 서명하지 않았습니다. Homebrew로 설치하면 격리 속성(`com.apple.quarantine`)을 자동으로 해제해 바로 실행할 수 있습니다. DMG로 직접 설치해 처음 실행할 때 차단된다면 시스템 설정 > 개인정보 보호 및 보안에서 "확인 없이 열기"를 눌러주세요.
+Once running, SnowPals appears in the menu bar with no Dock icon.
 
-## 2. 동작
+> **Note**: SnowPals is ad-hoc signed without an Apple Developer certificate. Installing via Homebrew automatically removes `com.apple.quarantine` so it launches right away. If you install manually from a DMG and Gatekeeper blocks the first launch, go to **System Settings > Privacy & Security** and click **Open Anyway**.
 
-| 항목 | 동작 |
+## Features
+
+| Feature | Behavior |
 |---|---|
-| 눈 | 화면 위에서 내려와 창 윗변(지붕) 또는 Dock 위에 닿으면 쌓입니다. 창 안쪽에는 눈송이를 표시하지 않습니다. |
-| 쌓인 눈 | 시간이 지날수록 높아집니다. 바닥(Dock 위) 눈은 창 양옆의 탁 트인 구간에 더 두껍고 빠르게(2.5배) 쌓이고 창 아래는 살짝만 들이치며, 열려 있는 창을 덮지 않고 창 바깥 영역에서만 보입니다. 창이 사라지면 10분 뒤 지워집니다. |
-| 바닥 눈 치우기 | 바닥 눈이 실제 화면 기준 1cm 이상 쌓이면 청소 캐릭터가 창 바깥 영역을 지나며 바닥 눈을 쓸어 치웁니다. |
-| 창 이동 | 창을 옮기면 쌓인 눈이 털립니다. 이동 거리 2000pt당 전부(50pt에 2.5%)가 털리고, 출발·정지·방향 전환처럼 속도가 급히 바뀔 때 더 털립니다. 일정한 속도로 끄는 동안은 거리분만 털립니다. 눈은 약 0.33초에 걸쳐 줄어듭니다. 털린 눈은 창이 움직이던 속도의 45%를 이어받아 눈덩이와 가루눈으로 날아가다 떨어집니다. 그 뒤 다시 쌓입니다. |
-| 전체 화면 | 창 하나(또는 Chrome처럼 툴바와 콘텐츠가 나뉜 같은 앱의 창들)가 화면 전체를 덮으면 그 모니터에서는 눈과 캐릭터를 모두 숨깁니다. |
-| 창 모서리 | 눈 더미의 아랫변은 창 모서리 곡선을 따라갑니다. 반지름은 macOS 26 이상 20pt, 그 이전 10pt로 가정합니다. 창 양 끝에서 반지름의 30% 구간에는 눈을 쌓지 않습니다. |
-| 캐릭터 | 기본 내장 캐릭터(펭귄·여우·눈사람 3종)가 제공되며, 사용자 폴더나 로컬 `Resources/Themes/`에 PNG를 넣어 테마별로 전환해 띄울 수 있습니다. 창 윗변 위에서만 걷고 창 끝에서 돌아섭니다. |
-| 캐릭터 그림 교체 | 메뉴의 "캐릭터 그림 폴더 열기"로 연 폴더에 배경이 투명한 PNG를 넣고 "캐릭터 그림 다시 불러오기"를 누르면 기본 캐릭터 대신 그 그림을 씁니다. `이름_walk.png`와 `이름_idle.png`로 넣으면 걷기·멈춤 포즈를 따로 씁니다. 파일 이름 순으로 8종까지 읽습니다. 직접 그렸거나 사용 권한이 있는 그림을 넣어주세요. |
-| 마우스 | 클릭과 스크롤은 모두 아래 창으로 전달됩니다. |
-| 권한 | 창의 위치와 크기만 읽습니다. 화면 기록·손쉬운 사용 권한을 요청하지 않습니다. |
+| Snowfall | Snowflakes fall from the top of each display and settle on window roofs and above the Dock. Snowflakes are clipped out of window interiors so they never block your work. |
+| Snow Accumulation | Snow piles grow deeper over time. Ground snow above the Dock builds faster (2.5x) in open areas outside windows, never covers open windows, and clears 10 minutes after a window closes. |
+| Snow Sweeper | Once ground snow reaches ~1 cm in physical display height, a sweeper character crosses the open floor area to sweep it away. |
+| Window Dragging | Moving a window shakes snow off its roof — 2.5% per 50 pt (100% per 2000 pt), plus extra shedding on sudden starts, stops, or direction reversals. Shed snow inherits 45% of window velocity as flying snowballs and powder before settling again. |
+| Full-Screen Apps | Automatically hides snow and characters on any display occupied by a full-screen window (including split-toolbar apps like Chrome). |
+| Rounded Corners | Snow piles follow window corner curvature (20 pt radius on macOS 26+, 10 pt on earlier versions) and leave a 30% margin at each corner edge. |
+| Click-Through | All mouse clicks and scroll events pass straight through to underlying windows. |
+| Permissions | Reads only window bounds and positions — no Screen Recording or Accessibility permissions required. |
 
-## 3. 메뉴
+## Menu Bar Controls
 
-| 메뉴 | 내용 |
+| Menu Item | Description |
 |---|---|
-| 눈 내리기 | 새 눈을 켜고 끕니다. 쌓인 눈은 남습니다. |
-| 눈 양 | 적게(0.5배) · 보통(1배) · 많이(2배) |
-| 캐릭터 | 사용자 폴더 · 기본 도형(펭귄·여우·눈사람) 및 로컬 번들 테마 전환 (선택한 테마에 맞춰 상단 메뉴바 아이콘과 바닥 눈 치우기 캐릭터도 함께 바뀝니다.) |
-| 친구 수 (모니터당) | 0 · 1 · 3 · 5 · 7 · 8마리. 기본값은 3마리입니다. |
-| 캐릭터 그림 폴더 열기 | `~/Library/Application Support/SnowPals/Characters` 폴더를 Finder로 엽니다. |
-| 캐릭터 그림 다시 불러오기 | 폴더의 그림을 다시 읽습니다. 폴더가 비어 있으면 내장 캐릭터로 돌아갑니다. |
-| 쌓인 눈 치우기 | 쌓인 눈을 모두 지웁니다. |
-| 업데이트… | 업데이터 창을 엽니다. 프로젝트 폴더에서 바로 재빌드하거나 `.app`/`.dmg` 파일을 선택해 진행률·로그를 보면서 교체 및 자동 재실행합니다. |
-| 로그인 시 자동 실행 | macOS 로그인 항목에 등록하거나 해제합니다. |
-| 눈친구 종료 | 앱을 끝냅니다. |
+| Snowfall | Toggle new snowfall on or off (existing snow remains). |
+| Snow Amount | Light (0.5x) · Normal (1x) · Heavy (2x) |
+| Characters | Switch between Chiikawa, Twinkle Twinkle, Custom Folder, and Classic (also updates the menu bar icon and sweeper character). |
+| Pals (per Display) | 0 · 1 · 3 · 5 · 7 · 8 pals (default: 3). |
+| Open Character Folder | Opens `~/Library/Application Support/SnowPals/Characters` in Finder. |
+| Reload Characters | Reloads PNGs from the custom character folder (falls back to Classic if empty). |
+| Clear Snow | Removes all accumulated snow immediately. |
+| Update… (`⌘U`) | Opens the built-in updater window to rebuild from source or install a `.app`/`.dmg` with live progress logs. |
+| Launch at Login | Registers or unregisters SnowPals as a macOS login item. |
+| Quit | Exits SnowPals. |
 
-## 4. 빌드 및 업데이트
+## Build & Update
 
-Xcode Command Line Tools(Swift 6)가 설치된 맥에서 실행합니다. 외부 의존성은 없습니다.
+Requires macOS 13+ with Xcode Command Line Tools (Swift 6). No external dependencies.
 
 ```bash
-./build.sh           # 로컬 빌드: build/SnowPals.app 및 build/SnowPals.dmg
-./build.sh --release # 공개 배포용 클린 빌드: build/release/SnowPals-<버전>.dmg (비공개 Resources/ 제외)
+./build.sh           # Local universal build: build/SnowPals.app & build/SnowPals.dmg
+./build.sh --release # Release universal build: build/release/SnowPals-<version>.dmg (omits local source path)
 ```
 
-`build/SnowPals.app`(arm64·x86_64 유니버설, macOS 13 이상)과 `build/SnowPals.dmg`가 만들어집니다.
-
-소스나 캐릭터를 수정한 뒤 한 번에 빌드·교체·재실행하려면:
+To rebuild, replace `/Applications/SnowPals.app`, and relaunch in one step:
 
 ```bash
-./update.sh         # .app과 .dmg 빌드 후 /Applications/SnowPals.app 교체 및 재실행
-./update.sh --fast  # DMG 생략, 빠르게 .app만 빌드·교체·재실행
+./update.sh         # Full build (.app + .dmg), replace, and relaunch
+./update.sh --fast  # Fast build (.app only), replace, and relaunch
 ```
 
-앱이 실행 중일 때는 메뉴 막대의 **업데이트…**(`⌘U`)로 업데이터 창을 열어 빌드 진행 상황과 로그를 보며 원클릭으로 업데이트하거나, `.app`/`.dmg` 파일을 골라 교체할 수도 있습니다.
+## Source Layout
 
-## 5. 소스 구성
-
-| 파일 | 역할 |
+| File | Role |
 |---|---|
-| `Sources/main.swift` | 모니터별 투명 창, 메뉴 막대 메뉴, 60fps 타이머 |
-| `Sources/WindowTracker.swift` | 화면에 보이는 다른 앱 창의 위치·크기 조회 |
-| `Sources/SnowScene.swift` | 눈송이·쌓인 눈·캐릭터 계산과 CALayer 표시 |
-| `Sources/Sprites.swift` | 캐릭터·눈송이·앱 아이콘 그림(코드로 그림) |
-| `Sources/Updater.swift` | 로컬 빌드 및 `.app`/`.dmg` 교체용 GUI 업데이터 창 |
+| `Sources/main.swift` | Per-display transparent overlay windows, menu bar UI, theme loader, 60 fps loop |
+| `Sources/WindowTracker.swift` | Queries visible window frames and positions across displays |
+| `Sources/SnowScene.swift` | Snowfall, accumulation, wind/shake physics, sweeper, and walking pal simulation |
+| `Sources/Sprites.swift` | Programmatically drawn classic characters, snowflakes, and app icon |
+| `Sources/Updater.swift` | GUI updater window for local rebuilds and `.app`/`.dmg` installation |
 
-공개 범위: 개인용 (커스텀 캐릭터 이미지는 저장소에 포함되지 않습니다.)
+## Notice
+
+This is an unofficial fan project. Chiikawa and all related characters belong to Nagano and their respective rights holders; Twinkle Twinkle and all related characters belong to POP MART and their respective rights holders. The bundled fan-art sprites carry no license for commercial use or redistribution, and they will be taken down promptly on request.

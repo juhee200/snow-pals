@@ -218,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             statusItem?.button?.image = statusBarIcon()
         }
         for overlay in overlays {
-            let assigned = (currentTheme == .twinkle && spriteSets.count > 1) ? spriteSets.shuffled() : spriteSets
+            let assigned = (spriteSets.count > 1 && palCount < spriteSets.count) ? spriteSets.shuffled() : spriteSets
             overlay.scene.setSpriteSets(assigned)
             overlay.scene.setSweeperImage(sweeperImage)
             overlay.scene.snowing = snowing

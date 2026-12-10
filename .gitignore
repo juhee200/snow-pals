@@ -1,5 +1,4 @@
-# Build outputs & local character assets (excluded from Git)
+# Build outputs & local metadata (excluded from Git)
 build/
-Resources/
 .caffold/
 .DS_Store
