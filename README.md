@@ -6,7 +6,7 @@
 
 <img src="docs/preview.png" alt="SnowPals preview showing snow piling up on macOS windows and Dock with small characters walking across window tops" width="100%">
 
-[Latest Release](https://github.com/juhee200/SnowPals/releases/latest) · [Homebrew Tap](https://github.com/juhee200/homebrew-tap)
+[Latest Release](https://github.com/juhee200/snow-pals/releases/latest) · [Homebrew Tap](https://github.com/juhee200/homebrew-tap)
 
 </div>
 
@@ -86,7 +86,7 @@ brew install --cask juhee200/tap/snowpals
 
 ### Manual DMG Install
 
-1. Download `SnowPals-<version>.dmg` from [GitHub Releases](https://github.com/juhee200/SnowPals/releases/latest) (or use `build/SnowPals.dmg` after building locally).
+1. Download `SnowPals-<version>.dmg` from [GitHub Releases](https://github.com/juhee200/snow-pals/releases/latest) (or use `build/SnowPals.dmg` after building locally).
 2. Drag `SnowPals.app` into your `Applications` folder.
 3. Launch `SnowPals` from `Applications`.
 
