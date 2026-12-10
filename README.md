@@ -14,13 +14,23 @@
 
 ## 1. 설치
 
-1. `build/SnowPals.dmg`를 엽니다.
+### Homebrew (권장)
+
+```bash
+brew install --cask juhee200/tap/snowpals
+```
+
+업데이트는 `brew upgrade --cask snowpals`, 삭제는 `brew uninstall --cask snowpals`입니다. 설정과 커스텀 캐릭터 폴더까지 모두 지우려면 `--zap`을 붙입니다.
+
+### DMG 직접 설치
+
+1. [GitHub Releases](https://github.com/juhee200/SnowPals/releases)에서 `SnowPals-<버전>.dmg`를 내려받아 엽니다. (직접 빌드한 경우 `build/SnowPals.dmg`)
 2. `SnowPals`를 `Applications` 폴더로 끌어 놓습니다.
 3. 응용 프로그램 폴더에서 `SnowPals`를 실행합니다.
 
 실행하면 메뉴 막대에 아이콘이 생깁니다. Dock 아이콘은 없습니다.
 
-⚠️ 주의: 이 앱은 Apple 개발자 인증서로 서명하지 않았습니다. DMG를 다른 맥으로 옮기면 처음 실행할 때 차단됩니다. 그 경우 시스템 설정 > 개인정보 보호 및 보안에서 "확인 없이 열기"를 눌러주세요.
+⚠️ 주의: 이 앱은 Apple 개발자 인증서로 서명하지 않았습니다. Homebrew로 설치하면 격리 속성(`com.apple.quarantine`)을 자동으로 해제해 바로 실행할 수 있습니다. DMG로 직접 설치해 처음 실행할 때 차단된다면 시스템 설정 > 개인정보 보호 및 보안에서 "확인 없이 열기"를 눌러주세요.
 
 ## 2. 동작
 
@@ -57,7 +67,8 @@
 Xcode Command Line Tools(Swift 6)가 설치된 맥에서 실행합니다. 외부 의존성은 없습니다.
 
 ```bash
-./build.sh
+./build.sh           # 로컬 빌드: build/SnowPals.app 및 build/SnowPals.dmg
+./build.sh --release # 공개 배포용 클린 빌드: build/release/SnowPals-<버전>.dmg (비공개 Resources/ 제외)
 ```
 
 `build/SnowPals.app`(arm64·x86_64 유니버설, macOS 13 이상)과 `build/SnowPals.dmg`가 만들어집니다.
