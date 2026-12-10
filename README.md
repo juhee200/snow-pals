@@ -14,6 +14,21 @@
 
 SnowPals is a lightweight macOS menu bar app that lets snow fall across your screens, accumulate along the tops of open windows and the Dock, and invites cute characters to stroll across your window roofs.
 
+## Motion Previews
+
+<table>
+<tr>
+  <td align="center" width="50%">
+    <img src="docs/shake-snow.gif" alt="Dragging a window shakes snow off its roof as flying snowballs and powder" width="100%"><br>
+    <sub><b>Shake Snow Off</b> — Move or shake a window to scatter roof snow into the air</sub>
+  </td>
+  <td align="center" width="50%">
+    <img src="docs/sweep-snow.gif" alt="Usagi with a broom sweeps accumulated snow off the bottom floor" width="100%"><br>
+    <sub><b>Auto Snow Sweeper</b> — Clears floor snow automatically once it builds up</sub>
+  </td>
+</tr>
+</table>
+
 ## Characters & Themes
 
 SnowPals ships with two bundled fan-art themes (**Chiikawa** and **Twinkle Twinkle**), a built-in **Classic** set (penguin, fox, snowman), and a **Custom Folder** mode so you can drop in your own transparent PNGs at any time.
