@@ -29,6 +29,12 @@ SnowPals is a lightweight macOS menu bar app that lets snow fall across your scr
 </tr>
 </table>
 
+### Overlapping Windows
+
+Snow naturally accumulates only on exposed roof ledges — sheltered sections under an upper window stay clear while characters stroll freely across every open window.
+
+<img src="docs/multi-window.png" alt="Overlapping macOS windows with snow piling on exposed window roofs and characters walking across both windows" width="100%">
+
 ## Characters & Themes
 
 SnowPals ships with two bundled fan-art themes (**Chiikawa** and **Twinkle Twinkle**), a built-in **Classic** set (penguin, fox, snowman), and a **Custom Folder** mode so you can drop in your own transparent PNGs at any time.
