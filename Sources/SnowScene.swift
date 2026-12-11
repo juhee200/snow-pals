@@ -117,6 +117,14 @@ final class SnowScene {
 
     var snowing = true
     var intensity: Double = 1
+    var sweeperEnabled = true {
+        didSet {
+            if !sweeperEnabled && sweeperActive {
+                sweeperActive = false
+                sweeperLayer.isHidden = true
+            }
+        }
+    }
 
     init(size: CGSize, leftInset: CGFloat, rightInset: CGFloat, topInset: CGFloat, bottomInset: CGFloat,
          scale: CGFloat, pointsPerCm: CGFloat) {
@@ -477,10 +485,13 @@ final class SnowScene {
             guard lower < pile.heights[index] - 1 else { break }
             index += (left < right) ? -1 : 1
         }
+        let limit = (surface.key == Self.floorKey && !sweeperEnabled)
+            ? max(maxHeight, floorY - topInset)
+            : maxHeight
         for (offset, amount) in [(0, CGFloat(0.6)), (-1, 0.3), (1, 0.3)] {
             let i = index + offset
             guard pile.heights.indices.contains(i) else { continue }
-            pile.heights[i] = min(maxHeight, pile.heights[i] + amount * multiplier)
+            pile.heights[i] = min(limit, pile.heights[i] + amount * multiplier)
         }
         piles[surface.key] = pile
         pilesDirty = true
@@ -677,7 +688,13 @@ final class SnowScene {
 
     /// 바닥 눈이 1cm(pointsPerCm) 이상 쌓이면 빗자루 캐릭터가 나타나 바닥을 쓸며 눈을 치운다.
     private func stepSweeper(_ dt: TimeInterval) {
-        guard sweeperImage != nil else { return }
+        guard sweeperEnabled, sweeperImage != nil else {
+            if sweeperActive {
+                sweeperActive = false
+                sweeperLayer.isHidden = true
+            }
+            return
+        }
         if !sweeperActive {
             guard let floorSurface = surfaces.first(where: { $0.key == Self.floorKey }),
                   let floorPile = piles[Self.floorKey], !floorPile.heights.isEmpty

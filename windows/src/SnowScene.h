@@ -114,6 +114,10 @@ public:
 
     void SetSnowing(bool enabled) { snowing_ = enabled; }
     void SetIntensity(double value) { intensity_ = value; }
+    void SetSweeperEnabled(bool enabled) {
+        sweeperEnabled_ = enabled;
+        if (!sweeperEnabled_) sweeperActive_ = false;
+    }
 
     void UpdateWindows(const std::vector<TrackedWindow>& windows);
     void Step(double dt);
@@ -176,6 +180,7 @@ private:
 
     bool snowing_ = true;
     double intensity_ = 1.0;
+    bool sweeperEnabled_ = true;
     bool suspended_ = false;
 
     double clock_ = 0.0;

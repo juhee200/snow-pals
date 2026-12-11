@@ -35,6 +35,7 @@ constexpr UINT WM_UPDATE_INSTALL_DONE = WM_APP + 3;
 
 enum MenuId : UINT {
     IDM_SNOWING = 1001,
+    IDM_SWEEPER = 1002,
     IDM_INTENSITY_LIGHT = 1010,
     IDM_INTENSITY_NORMAL = 1011,
     IDM_INTENSITY_HEAVY = 1012,
@@ -439,6 +440,7 @@ private:
             }
             ov->Scene().SetSpriteSets(assigned);
             ov->Scene().SetSweeperImage(sweeper);
+            ov->Scene().SetSweeperEnabled(sweeperEnabled_);
             ov->Scene().SetSnowing(snowing_);
             ov->Scene().SetIntensity(intensity_);
             ov->Scene().SetPalCount(palCount_);
@@ -487,6 +489,8 @@ private:
         HMENU menu = CreatePopupMenu();
         AppendMenuW(menu, MF_STRING | (snowing_ ? MF_CHECKED : 0), IDM_SNOWING,
                     LText(L"눈 내리기", L"Snowfall"));
+        AppendMenuW(menu, MF_STRING | (sweeperEnabled_ ? MF_CHECKED : 0), IDM_SWEEPER,
+                    LText(L"바닥 눈 청소부 (끄면 계속 쌓임)", L"Floor Snow Sweeper"));
 
         HMENU amountMenu = CreatePopupMenu();
         AppendMenuW(amountMenu, MF_STRING | (intensity_ == 0.5 ? MF_CHECKED : 0), IDM_INTENSITY_LIGHT, LText(L"적게", L"Light"));
@@ -555,6 +559,11 @@ private:
         switch (cmd) {
             case IDM_SNOWING:
                 snowing_ = !snowing_;
+                SaveSettings();
+                ApplySettings();
+                break;
+            case IDM_SWEEPER:
+                sweeperEnabled_ = !sweeperEnabled_;
                 SaveSettings();
                 ApplySettings();
                 break;
@@ -683,6 +692,7 @@ private:
             std::string v = line.substr(eq + 1);
             try {
                 if (k == "snowing") snowing_ = (v != "0");
+                else if (k == "sweeperEnabled") sweeperEnabled_ = (v != "0");
                 else if (k == "intensity") {
                     double d = std::stod(v);
                     if (d == 0.5 || d == 1.0 || d == 2.0) intensity_ = d;
@@ -704,6 +714,7 @@ private:
         std::ofstream out{ fs::path(GetSettingsPath()), std::ios::trunc };
         if (!out.is_open()) return;
         out << "snowing=" << (snowing_ ? 1 : 0) << "\n";
+        out << "sweeperEnabled=" << (sweeperEnabled_ ? 1 : 0) << "\n";
         out << "intensity=" << intensity_ << "\n";
         out << "palCount=" << palCount_ << "\n";
         const char* themeStr = "chiikawa";
@@ -732,6 +743,7 @@ private:
     Microsoft::WRL::ComPtr<ID2D1Bitmap> twinkleSweeper_;
 
     bool snowing_ = true;
+    bool sweeperEnabled_ = true;
     double intensity_ = 1.0;
     int palCount_ = 3;
     Theme theme_ = Theme::Chiikawa;

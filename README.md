@@ -131,7 +131,7 @@ Once running, SnowPals appears in the menu bar with no Dock icon.
 |---|---|
 | Snowfall | Snowflakes fall from the top of each display and settle on window roofs and above the Dock. Snowflakes are clipped out of window interiors so they never block your work. |
 | Snow Accumulation | Snow piles grow deeper over time. Ground snow above the Dock builds faster (2.5x) in open areas outside windows, never covers open windows, and clears 10 minutes after a window closes. |
-| Snow Sweeper | Once ground snow reaches ~1 cm in physical display height, a sweeper character crosses the open floor area to sweep it away. |
+| Snow Sweeper | Once ground snow reaches ~1 cm in physical display height, a sweeper character crosses the open floor area to sweep it away. You can toggle the sweeper **off** anytime to let floor snow pile up endlessly across the bottom of the screen. |
 | Window Dragging | Moving a window shakes snow off its roof — 2.5% per 50 pt (100% per 2000 pt), plus extra shedding on sudden starts, stops, or direction reversals. Shed snow inherits 45% of window velocity as flying snowballs and powder before settling again. |
 | Full-Screen Apps | Automatically hides snow and characters on any display occupied by a full-screen window (including split-toolbar apps like Chrome). |
 | Rounded Corners | Snow piles follow window corner curvature (20 pt radius on macOS 26+, 10 pt on earlier versions) and leave a 30% margin at each corner edge. |
@@ -144,6 +144,7 @@ Once running, SnowPals appears in the menu bar with no Dock icon.
 |---|---|
 | Snowfall | Toggle new snowfall on or off (existing snow remains). |
 | Snow Amount | Light (0.5x) · Normal (1x) · Heavy (2x) |
+| Floor Snow Sweeper | Toggle the floor sweeper on or off. Turn it off to let bottom snow accumulate endlessly while keeping window roof snow at its normal height. |
 | Characters | Switch between Chiikawa, Twinkle Twinkle, Custom Folder, and Classic (also updates the menu bar icon and sweeper character). |
 | Pals (per Display) | 0 · 1 · 3 · 5 · 7 · 8 · 10 pals (default: 3). |
 | Open Character Folder | Opens `~/Library/Application Support/SnowPals/Characters` in Finder. |
@@ -181,7 +182,8 @@ Pushing a version tag (`git tag v1.6.3 && git push origin v1.6.3`) triggers `.gi
 
 | File | Role |
 |---|---|
-| `Sources/main.swift` | Per-display transparent overlay windows, menu bar UI, theme loader, 60 fps loop |
+| `Sources/main.swift` | Per-display transparent overlay windows, status bar item, theme loader, 60 fps loop |
+| `Sources/MenuPopover.swift` | Frosted-glass macOS visual control popover (switches, theme cards, pal chips, quick actions) |
 | `Sources/WindowTracker.swift` | Queries visible window frames and positions across displays |
 | `Sources/SnowScene.swift` | Snowfall, accumulation, wind/shake physics, sweeper, and walking pal simulation |
 | `Sources/Sprites.swift` | Programmatically drawn classic characters, snowflakes, and app icon |

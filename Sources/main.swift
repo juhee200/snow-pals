@@ -55,9 +55,10 @@ private enum CharacterTheme: String, CaseIterable {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlays: [Overlay] = []
     private var statusItem: NSStatusItem!
+    private var menuPopover: MenuPopoverController?
     private var timer: Timer?
     private var lastTick = CACurrentMediaTime()
     private var tickCount = 0
@@ -76,6 +77,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var intensity: Double {
         get { defaults.object(forKey: "intensity") as? Double ?? 1 }
         set { defaults.set(newValue, forKey: "intensity") }
+    }
+    private var sweeperEnabled: Bool {
+        get { defaults.object(forKey: "sweeperEnabled") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "sweeperEnabled") }
     }
     private var palCount: Int {
         get { defaults.object(forKey: "palCount") as? Int ?? 3 }
@@ -107,9 +112,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = statusBarIcon()
         statusItem.button?.imageScaling = .scaleProportionallyDown
-        let menu = NSMenu()
-        menu.delegate = self
-        statusItem.menu = menu
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(togglePopover)
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+
+        menuPopover = MenuPopoverController(actions: MenuPopoverActions(
+            onToggleSnowing: { [weak self] on in
+                self?.snowing = on
+                self?.applySettings()
+            },
+            onSelectIntensity: { [weak self] val in
+                self?.intensity = val
+                self?.applySettings()
+            },
+            onToggleSweeper: { [weak self] on in
+                self?.sweeperEnabled = on
+                self?.applySettings()
+            },
+            onSelectTheme: { [weak self] raw in
+                guard let self, let selected = CharacterTheme(rawValue: raw) else { return }
+                self.theme = selected
+                if selected == .custom && Self.loadSpriteSets(from: self.characterFolder).isEmpty {
+                    self.menuPopover?.close()
+                    self.openCharacterFolder()
+                }
+                self.applySettings()
+            },
+            onSelectPalCount: { [weak self] count in
+                self?.palCount = count
+                self?.applySettings()
+            },
+            onClearSnow: { [weak self] in
+                self?.clearSnow()
+            },
+            onOpenCharacterFolder: { [weak self] in
+                self?.openCharacterFolder()
+            },
+            onReloadCharacters: { [weak self] in
+                self?.applySettings()
+            },
+            onOpenUpdater: { [weak self] in
+                self?.openUpdater()
+            },
+            onToggleLaunchAtLogin: { [weak self] _ in
+                self?.toggleLoginItem()
+                self?.refreshPopoverIfShown()
+            },
+            onQuit: {
+                NSApplication.shared.terminate(nil)
+            }
+        ))
 
         rebuildOverlays()
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
@@ -138,6 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } else {
                 self.availableRelease = nil
             }
+            self.refreshPopoverIfShown()
         }
     }
 
@@ -243,10 +296,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let assigned = (spriteSets.count > 1 && palCount < spriteSets.count) ? spriteSets.shuffled() : spriteSets
             overlay.scene.setSpriteSets(assigned)
             overlay.scene.setSweeperImage(sweeperImage)
+            overlay.scene.sweeperEnabled = sweeperEnabled
             overlay.scene.snowing = snowing
             overlay.scene.intensity = intensity
             overlay.scene.setPalCount(palCount)
         }
+        refreshPopoverIfShown()
     }
 
     private func tick() {
@@ -275,101 +330,88 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // MARK: - 메뉴
+    // MARK: - 상단바 팝오버
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        let snowItem = menu.addItem(withTitle: "눈 내리기", action: #selector(toggleSnow), keyEquivalent: "")
-        snowItem.state = snowing ? .on : .off
+    @objc private func togglePopover() {
+        guard let button = statusItem.button else { return }
+        menuPopover?.toggle(relativeTo: button, state: buildPopoverState())
+    }
 
-        let amountMenu = NSMenu()
-        for (title, value) in [("적게", 0.5), ("보통", 1.0), ("많이", 2.0)] {
-            let item = amountMenu.addItem(withTitle: title, action: #selector(chooseIntensity(_:)), keyEquivalent: "")
-            item.representedObject = value
-            item.state = intensity == value ? .on : .off
-        }
-        menu.addItem(withTitle: "눈 양", action: nil, keyEquivalent: "").submenu = amountMenu
+    private func refreshPopoverIfShown() {
+        guard let popover = menuPopover, popover.isShown else { return }
+        popover.apply(state: buildPopoverState())
+    }
 
-        let themeMenu = NSMenu()
-        let bundledThemes = [CharacterTheme.chiikawa, .twinkle].filter { hasBundledTheme($0) }
-        for option in bundledThemes {
-            let item = themeMenu.addItem(withTitle: option.title, action: #selector(chooseTheme(_:)), keyEquivalent: "")
-            item.representedObject = option.rawValue
-            item.state = theme == option ? .on : .off
-        }
-        if !bundledThemes.isEmpty { themeMenu.addItem(.separator()) }
-        for option in [CharacterTheme.custom, .classic] {
-            let item = themeMenu.addItem(withTitle: option.title, action: #selector(chooseTheme(_:)), keyEquivalent: "")
-            item.representedObject = option.rawValue
-            item.state = theme == option ? .on : .off
-        }
-        menu.addItem(withTitle: "캐릭터", action: nil, keyEquivalent: "").submenu = themeMenu
+    private func makeNSImage(_ cgImage: CGImage?, height: CGFloat) -> NSImage? {
+        guard let cgImage else { return nil }
+        let aspect = CGFloat(cgImage.width) / CGFloat(max(1, cgImage.height))
+        let img = NSImage(cgImage: cgImage, size: NSSize(width: height * aspect, height: height))
+        img.isTemplate = false
+        return img
+    }
 
-        let palMenu = NSMenu()
-        for count in [0, 1, 3, 5, 7, 8, 10] {
-            let item = palMenu.addItem(withTitle: "\(count)마리", action: #selector(choosePalCount(_:)), keyEquivalent: "")
-            item.tag = count
-            item.state = palCount == count ? .on : .off
-        }
-        menu.addItem(withTitle: "친구 수 (모니터당)", action: nil, keyEquivalent: "").submenu = palMenu
+    private func buildPopoverState() -> MenuPopoverState {
+        let currentTheme = theme
+        let spriteSets = loadSpriteSets(for: currentTheme)
+        let sweeperCG = loadSweeperImage(for: currentTheme, spriteSets: spriteSets)
 
-        menu.addItem(withTitle: "캐릭터 그림 폴더 열기", action: #selector(openCharacterFolder), keyEquivalent: "")
-        menu.addItem(withTitle: "캐릭터 그림 다시 불러오기", action: #selector(reloadCharacters), keyEquivalent: "")
-        menu.addItem(withTitle: "쌓인 눈 치우기", action: #selector(clearSnow), keyEquivalent: "")
-        menu.addItem(.separator())
-        let updateTitle: String
-        if isUpdating {
-            updateTitle = "업데이트 진행 중…"
-        } else if let rel = availableRelease {
-            updateTitle = "새 버전 업데이트 (\(rel.tagName))…"
-        } else {
-            updateTitle = "업데이트…"
+        var themeOptions: [ThemeOptionViewData] = []
+        if hasBundledTheme(.chiikawa) {
+            let count = loadSpriteSets(for: .chiikawa).count
+            themeOptions.append(ThemeOptionViewData(
+                rawValue: CharacterTheme.chiikawa.rawValue,
+                title: "치이카와",
+                subtitle: "\(count)종",
+                previewImage: makeNSImage(loadBundledCGImage("Themes/chiikawa/01_chiikawa_idle.png"), height: 28)
+            ))
         }
-        menu.addItem(withTitle: updateTitle, action: #selector(openUpdater), keyEquivalent: "u")
-        let loginItem = menu.addItem(withTitle: "로그인 시 자동 실행", action: #selector(toggleLoginItem), keyEquivalent: "")
-        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(.separator())
+        if hasBundledTheme(.twinkle) {
+            let count = loadSpriteSets(for: .twinkle).count
+            themeOptions.append(ThemeOptionViewData(
+                rawValue: CharacterTheme.twinkle.rawValue,
+                title: "트윙클트윙클",
+                subtitle: "\(count)종",
+                previewImage: makeNSImage(loadBundledCGImage("Themes/twinkle/07_rainbow_pom.png"), height: 28)
+            ))
+        }
+        let customSets = Self.loadSpriteSets(from: characterFolder)
+        themeOptions.append(ThemeOptionViewData(
+            rawValue: CharacterTheme.custom.rawValue,
+            title: "사용자 폴더",
+            subtitle: customSets.isEmpty ? "PNG 넣기" : "\(customSets.count)종",
+            previewImage: makeNSImage(customSets.first?.walk, height: 28)
+                ?? NSImage(systemSymbolName: "photo.on.rectangle.angled", accessibilityDescription: nil)
+        ))
+        themeOptions.append(ThemeOptionViewData(
+            rawValue: CharacterTheme.classic.rawValue,
+            title: "기본 도형",
+            subtitle: "펭귄·여우·눈사람",
+            previewImage: makeNSImage(Sprites.palImage(.snowman, .stand, scale: 2), height: 28)
+        ))
+
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        let buildTime = Bundle.main.object(forInfoDictionaryKey: "SnowPalsBuildTime") as? String ?? ""
-        if !version.isEmpty {
-            let label = buildTime.isEmpty ? "눈친구 v\(version)" : "눈친구 v\(version) (\(buildTime))"
-            let infoItem = menu.addItem(withTitle: label, action: nil, keyEquivalent: "")
-            infoItem.isEnabled = false
-        }
-        menu.addItem(withTitle: "눈친구 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        for item in menu.items where item.action != nil && item.action != #selector(NSApplication.terminate(_:)) {
-            item.target = self
-        }
-        for item in amountMenu.items + themeMenu.items + palMenu.items { item.target = self }
-    }
+        let versionText = version.isEmpty ? "" : "v\(version)"
 
-    @objc private func toggleSnow() { snowing.toggle(); applySettings() }
-
-    @objc private func chooseTheme(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let selected = CharacterTheme(rawValue: raw) else { return }
-        theme = selected
-        if selected == .custom && Self.loadSpriteSets(from: characterFolder).isEmpty {
-            openCharacterFolder()
-        }
-        applySettings()
-    }
-
-    @objc private func chooseIntensity(_ sender: NSMenuItem) {
-        intensity = sender.representedObject as? Double ?? 1
-        applySettings()
-    }
-
-    @objc private func choosePalCount(_ sender: NSMenuItem) {
-        palCount = sender.tag
-        applySettings()
+        return MenuPopoverState(
+            snowing: snowing,
+            intensity: intensity,
+            sweeperEnabled: sweeperEnabled,
+            selectedThemeRaw: currentTheme.rawValue,
+            themes: themeOptions,
+            palCount: palCount,
+            launchAtLogin: SMAppService.mainApp.status == .enabled,
+            isUpdating: isUpdating,
+            availableUpdateTag: availableRelease?.tagName,
+            versionText: versionText,
+            headerIcon: statusBarIcon(),
+            sweeperIcon: makeNSImage(sweeperCG, height: 28)
+        )
     }
 
     @objc private func openCharacterFolder() {
         try? FileManager.default.createDirectory(at: characterFolder, withIntermediateDirectories: true)
         NSWorkspace.shared.open(characterFolder)
     }
-
-    @objc private func reloadCharacters() { applySettings() }
 
     @objc private func clearSnow() { overlays.forEach { $0.scene.clearSnow() } }
 
@@ -408,9 +450,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     } else {
                         self.statusItem.button?.image = self.statusBarIcon()
                     }
+                    self.refreshPopoverIfShown()
                 },
                 onReleaseFound: { [weak self] release in
                     self?.availableRelease = release
+                    self?.refreshPopoverIfShown()
                 }
             )
         }

@@ -342,11 +342,14 @@ void SnowScene::Deposit(const Surface& s, float x, float multiplier) {
         idx += (left < right) ? -1 : 1;
     }
 
+    const float limit = (s.key == kFloorKey && !sweeperEnabled_)
+        ? std::max(maxHeight_, floorY_ - topInset_)
+        : maxHeight_;
     const std::pair<int, float> deltas[3] = { {0, 0.6f}, {-1, 0.3f}, {1, 0.3f} };
     for (const auto& d : deltas) {
         int i = idx + d.first;
         if (i >= 0 && i < n) {
-            heights[i] = std::min(maxHeight_, heights[i] + d.second * dpiScale_ * multiplier);
+            heights[i] = std::min(limit, heights[i] + d.second * dpiScale_ * multiplier);
         }
     }
     pilesDirty_ = true;
@@ -574,6 +577,10 @@ void SnowScene::SpawnSweepSpray(float x, float y, float facing) {
 }
 
 void SnowScene::StepSweeper(double dt) {
+    if (!sweeperEnabled_) {
+        sweeperActive_ = false;
+        return;
+    }
     const float col = ColumnWidth();
     if (!sweeperActive_) {
         const Surface* floorSurf = nullptr;
