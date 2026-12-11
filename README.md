@@ -2,7 +2,7 @@
 
 # SnowPals
 
-**Falling snow and walking desktop pals on your macOS windows**
+**Falling snow and walking desktop pals on your macOS & Windows screens**
 
 <img src="docs/preview.png" alt="SnowPals preview showing snow piling up on macOS windows and Dock with small characters walking across window tops" width="100%">
 
@@ -12,7 +12,7 @@
 
 ---
 
-SnowPals is a lightweight macOS menu bar app that lets snow fall across your screens, accumulate along the tops of open windows and the Dock, and invites cute characters to stroll across your window roofs.
+SnowPals is a lightweight desktop overlay app for **macOS** and **Windows** that lets snow fall across your screens, accumulate along the tops of open windows and the Dock/Taskbar, and invites cute characters to stroll across your window roofs.
 
 ## Motion Previews
 
@@ -81,7 +81,14 @@ SnowPals ships with two bundled fan-art themes (**Chiikawa** and **Twinkle Twink
 
 ## Install
 
-### Homebrew (Recommended)
+### Windows (Standalone `.exe`)
+
+1. Download `SnowPals-<version>-win64.exe` (~2.8 MB, Direct2D + DirectComposition GPU 60 fps, no runtime required) from the [Download Page](https://juhee200.github.io/snow-pals/) or [GitHub Releases](https://github.com/juhee200/snow-pals/releases/latest).
+2. Double-click the `.exe` to run — right-click the system tray icon near the clock to switch themes, adjust pal count, open the custom PNG folder (`%APPDATA%\SnowPals\Characters`), or enable Launch at Startup.
+
+> **Note**: Because SnowPals is not signed with a paid Windows code-signing certificate, Windows SmartScreen may show a warning on first launch. Click **More info → Run anyway**.
+
+### macOS — Homebrew (Recommended)
 
 ```bash
 brew install --cask juhee200/tap/snowpals
@@ -92,7 +99,7 @@ brew install --cask juhee200/tap/snowpals
 - **Upgrade**: `brew upgrade --cask snowpals`
 - **Uninstall**: `brew uninstall --cask snowpals` (append `--zap` to also remove preferences and the custom character folder)
 
-### Manual DMG Install
+### macOS — Manual DMG Install
 
 1. Download `SnowPals-<version>.dmg` from the [Download Page](https://juhee200.github.io/snow-pals/) or [GitHub Releases](https://github.com/juhee200/snow-pals/releases/latest) (or use `build/SnowPals.dmg` after building locally).
 2. Drag `SnowPals.app` into your `Applications` folder.
@@ -154,7 +161,9 @@ To rebuild, replace `/Applications/SnowPals.app`, and relaunch in one step:
 | `Sources/WindowTracker.swift` | Queries visible window frames and positions across displays |
 | `Sources/SnowScene.swift` | Snowfall, accumulation, wind/shake physics, sweeper, and walking pal simulation |
 | `Sources/Sprites.swift` | Programmatically drawn classic characters, snowflakes, and app icon |
-| `Sources/Updater.swift` | GUI updater window for local rebuilds and `.app`/`.dmg` installation |
+| `Sources/Updater.swift` | macOS GUI updater window for local rebuilds and `.app`/`.dmg` installation |
+| `windows/src/*` | Native Windows 10/11 C++ engine (Direct2D 1.1 + DirectComposition GPU overlay, Win32 system tray) |
+| `windows/build.ps1` | Builds standalone `SnowPals-<version>-win64.exe` with embedded PNG assets |
 
 ## Notice
 
