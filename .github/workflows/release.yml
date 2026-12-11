@@ -1,0 +1,158 @@
+name: Release (macOS + Windows)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build/publish (e.g. v1.6.3). Leave blank to use Info.plist version."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve release version
+        id: ver
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            VER=$(python3 -c "import plistlib; print(plistlib.load(open('Info.plist','rb'))['CFBundleShortVersionString'])")
+            TAG="v${VER}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+  build-macos:
+    needs: prepare
+    runs-on: macos-15
+    outputs:
+      dmg_sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build universal macOS DMG
+        id: build
+        run: |
+          chmod +x build.sh
+          ./build.sh --release
+          DMG="build/release/SnowPals-${{ needs.prepare.outputs.version }}.dmg"
+          if [ ! -f "$DMG" ]; then
+            echo "Expected DMG not found: $DMG" >&2
+            ls -la build/release
+            exit 1
+          fi
+          SHA=$(shasum -a 256 "$DMG" | awk '{print $1}')
+          echo "sha256=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "Built $DMG (SHA256: $SHA)"
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: build/release/SnowPals-*.dmg
+
+  build-windows:
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSVC Developer Shell
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build standalone Windows x64 EXE
+        shell: powershell
+        run: .\windows\build.ps1 -Version "${{ needs.prepare.outputs.version }}"
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: build/windows/SnowPals-*-win64.exe
+
+  publish-release:
+    needs: [prepare, build-macos, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-exe
+          path: dist
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          ls -lh dist/
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "$TAG" \
+              --generate-notes
+          fi
+
+  update-homebrew-tap:
+    needs: [prepare, build-macos, publish-release]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update juhee200/homebrew-tap Casks/snowpals.rb
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          DMG_SHA256: ${{ needs.build-macos.outputs.dmg_sha256 }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "HOMEBREW_TAP_TOKEN secret is not set; skipping automatic Homebrew tap update."
+            echo "Add a Personal Access Token with repo scope to repository secrets as HOMEBREW_TAP_TOKEN to enable fully unattended tap updates."
+            exit 0
+          fi
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/juhee200/homebrew-tap.git" tap
+          cd tap
+          python3 - <<'PY'
+          import os, re
+          path = "Casks/snowpals.rb"
+          text = open(path, "r", encoding="utf-8").read()
+          version = os.environ["VERSION"]
+          sha = os.environ["DMG_SHA256"]
+          text = re.sub(r'version "[^"]+"', f'version "{version}"', text, count=1)
+          text = re.sub(r'sha256 "[^"]+"', f'sha256 "{sha}"', text, count=1)
+          open(path, "w", encoding="utf-8").write(text)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet Casks/snowpals.rb; then
+            echo "Casks/snowpals.rb is already up to date."
+            exit 0
+          fi
+          git add Casks/snowpals.rb
+          git commit -m "feat: snowpals ${VERSION}"
+          git push origin main

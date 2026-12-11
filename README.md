@@ -133,7 +133,7 @@ Once running, SnowPals appears in the menu bar with no Dock icon.
 | Open Character Folder | Opens `~/Library/Application Support/SnowPals/Characters` in Finder. |
 | Reload Characters | Reloads PNGs from the custom character folder (falls back to Classic if empty). |
 | Clear Snow | Removes all accumulated snow immediately. |
-| Update… (`⌘U`) | Opens the built-in updater window to rebuild from source or install a `.app`/`.dmg` with live progress logs. |
+| Update… (`⌘U`) | Checks GitHub Releases for new versions and downloads/installs updates in one click (also supports local source rebuilds and `.app`/`.dmg` files). |
 | Launch at Login | Registers or unregisters SnowPals as a macOS login item. |
 | Quit | Exits SnowPals. |
 
@@ -152,6 +152,14 @@ To rebuild, replace `/Applications/SnowPals.app`, and relaunch in one step:
 ./update.sh         # Full build (.app + .dmg), replace, and relaunch
 ./update.sh --fast  # Fast build (.app only), replace, and relaunch
 ```
+
+## Release Automation
+
+Pushing a version tag (`git tag v1.6.3 && git push origin v1.6.3`) triggers `.github/workflows/release.yml`, which automatically:
+1. Builds the universal macOS `SnowPals-<version>.dmg` on `macos-15`
+2. Builds the standalone Windows `SnowPals-<version>-win64.exe` on `windows-latest`
+3. Creates the GitHub Release with both assets attached (the [Download Page](https://juhee200.github.io/snow-pals/) updates automatically)
+4. Updates `juhee200/homebrew-tap` automatically when the `HOMEBREW_TAP_TOKEN` repository secret is configured
 
 ## Source Layout
 

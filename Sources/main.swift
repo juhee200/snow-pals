@@ -64,6 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var lastFrames: [CGRect] = []
     private var windowsMovedAt: CFTimeInterval = 0
     private var isUpdating = false
+    private var availableRelease: LatestRelease?
+    private var updateCheckTimer: Timer?
     private var updateWindow: UpdateWindowController?
     private let defaults = UserDefaults.standard
 
@@ -117,6 +119,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            self?.checkForUpdatesSilently()
+        }
+        let checkTimer = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in
+            self?.checkForUpdatesSilently()
+        }
+        RunLoop.main.add(checkTimer, forMode: .common)
+        self.updateCheckTimer = checkTimer
+    }
+
+    private func checkForUpdatesSilently() {
+        ReleaseChecker.fetchLatest { [weak self] result in
+            guard let self, case .success(let release) = result else { return }
+            if ReleaseChecker.isNewer(release.version, than: ReleaseChecker.currentVersion), release.dmgURL != nil {
+                self.availableRelease = release
+            } else {
+                self.availableRelease = nil
+            }
+        }
     }
 
     @objc private func screensChanged() { rebuildOverlays() }
@@ -295,7 +317,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "캐릭터 그림 다시 불러오기", action: #selector(reloadCharacters), keyEquivalent: "")
         menu.addItem(withTitle: "쌓인 눈 치우기", action: #selector(clearSnow), keyEquivalent: "")
         menu.addItem(.separator())
-        let updateTitle = isUpdating ? "업데이트 진행 중…" : "업데이트…"
+        let updateTitle: String
+        if isUpdating {
+            updateTitle = "업데이트 진행 중…"
+        } else if let rel = availableRelease {
+            updateTitle = "새 버전 업데이트 (\(rel.tagName))…"
+        } else {
+            updateTitle = "업데이트…"
+        }
         menu.addItem(withTitle: updateTitle, action: #selector(openUpdater), keyEquivalent: "u")
         let loginItem = menu.addItem(withTitle: "로그인 시 자동 실행", action: #selector(toggleLoginItem), keyEquivalent: "")
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -369,18 +398,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openUpdater() {
         if updateWindow == nil {
-            updateWindow = UpdateWindowController { [weak self] busy in
-                guard let self else { return }
-                self.isUpdating = busy
-                if busy {
-                    self.statusItem.button?.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath",
-                                                            accessibilityDescription: "업데이트 중")
-                } else {
-                    self.statusItem.button?.image = self.statusBarIcon()
+            updateWindow = UpdateWindowController(
+                onBusyChanged: { [weak self] busy in
+                    guard let self else { return }
+                    self.isUpdating = busy
+                    if busy {
+                        self.statusItem.button?.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath",
+                                                                accessibilityDescription: "업데이트 중")
+                    } else {
+                        self.statusItem.button?.image = self.statusBarIcon()
+                    }
+                },
+                onReleaseFound: { [weak self] release in
+                    self?.availableRelease = release
                 }
-            }
+            )
         }
-        updateWindow?.show()
+        updateWindow?.show(prefetchedRelease: availableRelease)
     }
 
     @objc private func toggleLoginItem() {

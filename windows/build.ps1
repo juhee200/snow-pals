@@ -128,6 +128,7 @@ $srcFiles = @(
     (Join-Path $WinDir "src\WindowTracker.cpp"),
     (Join-Path $WinDir "src\SnowScene.cpp"),
     (Join-Path $WinDir "src\Overlay.cpp"),
+    (Join-Path $WinDir "src\Updater.cpp"),
     (Join-Path $WinDir "src\main.cpp")
 )
 
@@ -141,7 +142,7 @@ Write-Host "[2/2] Compiling SnowPals $Version (x64 Direct2D + DirectComposition)
     /Fo:"$GenDir\" `
     /link /SUBSYSTEM:WINDOWS `
     user32.lib gdi32.lib shell32.lib ole32.lib dwmapi.lib shcore.lib `
-    d3d11.lib dxgi.lib d2d1.lib dcomp.lib windowscodecs.lib advapi32.lib
+    d3d11.lib dxgi.lib d2d1.lib dcomp.lib windowscodecs.lib advapi32.lib winhttp.lib
 
 if ($LASTEXITCODE -ne 0) { throw "cl.exe failed" }
 

@@ -6,6 +6,7 @@
 #include <shlobj.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -13,10 +14,12 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
 #include "Overlay.h"
+#include "Updater.h"
 #include "WindowTracker.h"
 #include "EmbeddedResources.h"
 
@@ -27,6 +30,8 @@ namespace {
 constexpr wchar_t kTrayClassName[] = L"SnowPalsTrayWindow";
 constexpr UINT kTrayIconId = 1;
 constexpr UINT WM_TRAYICON = WM_APP + 1;
+constexpr UINT WM_UPDATE_CHECK_DONE = WM_APP + 2;
+constexpr UINT WM_UPDATE_INSTALL_DONE = WM_APP + 3;
 
 enum MenuId : UINT {
     IDM_SNOWING = 1001,
@@ -41,6 +46,7 @@ enum MenuId : UINT {
     IDM_OPEN_FOLDER = 1050,
     IDM_RELOAD_CHARS = 1051,
     IDM_CLEAR_SNOW = 1052,
+    IDM_CHECK_UPDATE = 1055,
     IDM_STARTUP = 1053,
     IDM_VERSION_INFO = 1054,
     IDM_QUIT = 1099,
@@ -137,6 +143,7 @@ public:
         SetupTrayIcon();
         LoadEmbeddedAssets();
         RebuildOverlays();
+        StartUpdateCheckAsync(false, 4000);
         return true;
     }
 
@@ -209,6 +216,46 @@ private:
             case WM_DISPLAYCHANGE:
                 needRebuildOverlays_ = true;
                 return 0;
+            case WM_UPDATE_CHECK_DONE: {
+                std::unique_ptr<WinReleaseInfo> info(reinterpret_cast<WinReleaseInfo*>(lParam));
+                bool userInitiated = (wParam != 0);
+                checkingUpdate_ = false;
+                if (info && info->ok) {
+                    if (info->hasUpdate) {
+                        availableUpdate_ = *info;
+                        if (userInitiated) PromptAndInstallUpdate();
+                    } else {
+                        availableUpdate_ = WinReleaseInfo{};
+                        if (userInitiated) {
+                            std::wstring msg = IsKoreanLocale()
+                                ? (L"현재 최신 버전(" + std::wstring(kAppVersionWide) + L")을 사용 중입니다.")
+                                : (L"You are already on the latest version (" + std::wstring(kAppVersionWide) + L").");
+                            MessageBoxW(nullptr, msg.c_str(), L"SnowPals", MB_OK | MB_ICONINFORMATION);
+                        }
+                    }
+                } else if (userInitiated) {
+                    std::wstring err = (info && !info->error.empty()) ? info->error : L"Unknown error";
+                    std::wstring msg = IsKoreanLocale()
+                        ? (L"최신 버전을 확인하지 못했습니다.\n" + err)
+                        : (L"Could not check for updates.\n" + err);
+                    MessageBoxW(nullptr, msg.c_str(), L"SnowPals", MB_OK | MB_ICONWARNING);
+                }
+                return 0;
+            }
+            case WM_UPDATE_INSTALL_DONE: {
+                std::unique_ptr<std::wstring> err(reinterpret_cast<std::wstring*>(lParam));
+                installingUpdate_ = false;
+                if (wParam != 0) {
+                    running_ = false;
+                } else {
+                    std::wstring detail = err ? *err : L"";
+                    std::wstring msg = IsKoreanLocale()
+                        ? (L"업데이트에 실패했습니다.\n" + detail)
+                        : (L"Update failed.\n" + detail);
+                    MessageBoxW(nullptr, msg.c_str(), L"SnowPals", MB_OK | MB_ICONERROR);
+                }
+                return 0;
+            }
             case WM_DESTROY:
                 running_ = false;
                 PostQuitMessage(0);
@@ -477,6 +524,18 @@ private:
         AppendMenuW(menu, MF_STRING, IDM_RELOAD_CHARS, LText(L"캐릭터 그림 다시 불러오기", L"Reload Characters"));
         AppendMenuW(menu, MF_STRING, IDM_CLEAR_SNOW, LText(L"쌓인 눈 치우기", L"Clear Snow"));
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        if (installingUpdate_) {
+            AppendMenuW(menu, MF_STRING | MF_GRAYED, IDM_CHECK_UPDATE,
+                        LText(L"업데이트 다운로드 중…", L"Downloading update…"));
+        } else if (availableUpdate_.hasUpdate) {
+            std::wstring upLabel = IsKoreanLocale()
+                ? (L"새 버전 업데이트 (" + availableUpdate_.tagName + L")…")
+                : (L"Update to " + availableUpdate_.tagName + L"…");
+            AppendMenuW(menu, MF_STRING, IDM_CHECK_UPDATE, upLabel.c_str());
+        } else {
+            AppendMenuW(menu, MF_STRING, IDM_CHECK_UPDATE,
+                        LText(L"업데이트 확인…", L"Check for Updates…"));
+        }
         AppendMenuW(menu, MF_STRING | (IsStartupEnabled() ? MF_CHECKED : 0), IDM_STARTUP,
                     LText(L"Windows 시작 시 자동 실행", L"Launch at Startup"));
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -544,6 +603,14 @@ private:
             case IDM_CLEAR_SNOW:
                 for (auto& ov : overlays_) ov->Scene().ClearSnow();
                 break;
+            case IDM_CHECK_UPDATE:
+                if (installingUpdate_ || checkingUpdate_) break;
+                if (availableUpdate_.hasUpdate) {
+                    PromptAndInstallUpdate();
+                } else {
+                    StartUpdateCheckAsync(true, 0);
+                }
+                break;
             case IDM_STARTUP:
                 SetStartupEnabled(!IsStartupEnabled());
                 break;
@@ -558,6 +625,43 @@ private:
                 }
                 break;
         }
+    }
+
+    void StartUpdateCheckAsync(bool userInitiated, DWORD delayMs) {
+        if (checkingUpdate_ || installingUpdate_) return;
+        checkingUpdate_ = true;
+        HWND targetHwnd = trayHwnd_;
+        std::wstring curVer(kAppVersionWide);
+        std::thread([targetHwnd, curVer, userInitiated, delayMs]() {
+            if (delayMs > 0) Sleep(delayMs);
+            auto* result = new WinReleaseInfo(WinUpdater::CheckLatest(curVer));
+            if (!PostMessageW(targetHwnd, WM_UPDATE_CHECK_DONE, userInitiated ? 1 : 0, reinterpret_cast<LPARAM>(result))) {
+                delete result;
+            }
+        }).detach();
+    }
+
+    void PromptAndInstallUpdate() {
+        if (!availableUpdate_.hasUpdate || availableUpdate_.exeUrl.empty() || installingUpdate_) return;
+        std::wstring msg = IsKoreanLocale()
+            ? (L"새 버전 " + availableUpdate_.tagName + L"이(가) 출시되었습니다. (현재 " +
+               std::wstring(kAppVersionWide) + L")\n지금 자동으로 다운로드하고 업데이트할까요?")
+            : (L"A new version " + availableUpdate_.tagName + L" is available (current: " +
+               std::wstring(kAppVersionWide) + L").\nDownload and install automatically now?");
+        int choice = MessageBoxW(nullptr, msg.c_str(), L"SnowPals Update", MB_YESNO | MB_ICONQUESTION);
+        if (choice != IDYES) return;
+
+        installingUpdate_ = true;
+        HWND targetHwnd = trayHwnd_;
+        std::wstring url = availableUpdate_.exeUrl;
+        std::thread([targetHwnd, url]() {
+            std::wstring err;
+            bool ok = WinUpdater::DownloadAndLaunchSwap(url, err);
+            auto* errPtr = new std::wstring(err);
+            if (!PostMessageW(targetHwnd, WM_UPDATE_INSTALL_DONE, ok ? 1 : 0, reinterpret_cast<LPARAM>(errPtr))) {
+                delete errPtr;
+            }
+        }).detach();
     }
 
     void OpenCharacterFolder() {
@@ -615,6 +719,9 @@ private:
     DWORD ownPid_ = 0;
     bool running_ = true;
     bool needRebuildOverlays_ = false;
+    bool checkingUpdate_ = false;
+    bool installingUpdate_ = false;
+    WinReleaseInfo availableUpdate_;
 
     GraphicsContext gfx_;
     std::vector<std::unique_ptr<MonitorOverlay>> overlays_;
