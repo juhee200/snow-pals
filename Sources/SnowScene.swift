@@ -578,7 +578,7 @@ final class SnowScene {
             }
             let previousY = flake.y
             flake.y += flake.speed * dt
-            flake.x += (wind + 10 * sin(flake.phase + clock * 1.4)) * dt
+            flake.x += CGFloat((wind + 10 * sin(Double(flake.phase) + clock * 1.4)) * dt)
             if let surface = landing(x: flake.x, fromY: previousY, toY: flake.y) {
                 if surface.key == Self.floorKey {
                     deposit(on: surface, at: flake.x, multiplier: Self.floorOpenMultiplier)
