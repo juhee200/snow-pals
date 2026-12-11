@@ -496,7 +496,7 @@ void SnowScene::StepFlakes(double dt) {
             continue;
         }
 
-        if (f.y > height_ + 12.0f * dpiScale_) {
+        if (f.y > floorY_ + 8.0f * dpiScale_) {
             flakes_[idx] = flakes_.back();
             flakes_.pop_back();
             continue;
@@ -787,7 +787,7 @@ Microsoft::WRL::ComPtr<ID2D1PathGeometry> SnowScene::BuildPileGeometry(ID2D1Fact
 
 Microsoft::WRL::ComPtr<ID2D1PathGeometry> SnowScene::BuildOutsideMaskGeometry(ID2D1Factory1* factory) const {
     Microsoft::WRL::ComPtr<ID2D1RectangleGeometry> fullRect;
-    if (FAILED(factory->CreateRectangleGeometry(D2D1::RectF(0, 0, width_, height_), &fullRect))) {
+    if (FAILED(factory->CreateRectangleGeometry(D2D1::RectF(0, 0, width_, floorY_), &fullRect))) {
         return nullptr;
     }
 
@@ -1132,6 +1132,8 @@ float SnowScene::FloorHeightAt(float x) const {
 bool SnowScene::IsPointInFloorSnow(float x, float y) const {
     if (!burrowEnabled_ || suspended_) return false;
     if (x < 0.0f || x > width_ || y < 0.0f || y > floorY_) return false;
+    // Leave the bottom edge pass-through when the Windows Taskbar is auto-hidden.
+    if (height_ - floorY_ < 4.0f * dpiScale_ && y >= height_ - 8.0f * dpiScale_) return false;
     for (const auto& r : windowRects_) {
         if (r.Contains(x, y)) return false;
     }
@@ -1175,7 +1177,33 @@ std::vector<int> SnowScene::NeighborNodes(int nodeId) const {
     return result;
 }
 
-int SnowScene::AttachStartNode(float targetX, float targetY) {
+bool SnowScene::HasContinuousFloorSnow(float ax, float ay, float bx, float by) const {
+    float dist = std::hypot(bx - ax, by - ay);
+    int steps = std::max(2, std::min(16, static_cast<int>(dist / (28.0f * dpiScale_))));
+    for (int k = 1; k < steps; ++k) {
+        float t = static_cast<float>(k) / static_cast<float>(steps);
+        float sx = ax + (bx - ax) * t;
+        float sy = ay + (by - ay) * t;
+        if (FloorHeightAt(sx) < 4.0f * dpiScale_) return false;
+        float checkY = std::min(sy, floorY_ - 4.0f * dpiScale_);
+        for (const auto& r : windowRects_) {
+            if (r.Contains(sx, checkY)) return false;
+        }
+    }
+    return true;
+}
+
+int SnowScene::AttachStartNode(float targetX, float targetY, bool preferLastTip) {
+    if (lastBurrowTipNodeId_ >= 0) {
+        if (const BurrowNode* tip = FindBurrowNode(lastBurrowTipNodeId_)) {
+            if (HasContinuousFloorSnow(tip->x, tip->y, targetX, targetY)) {
+                if (preferLastTip || std::hypot(tip->x - targetX, tip->y - targetY) <= 220.0f * dpiScale_) {
+                    return lastBurrowTipNodeId_;
+                }
+            }
+        }
+    }
+
     float bestSurfX = targetX;
     float bestSurfY = floorY_ - FloorHeightAt(targetX) - 2.0f * dpiScale_;
     float bestSurfDist = std::hypot(bestSurfX - targetX, bestSurfY - targetY);
@@ -1297,9 +1325,10 @@ void SnowScene::BurrowMouseDragged(float x, float y) {
     if (!burrowDragging_) {
         if (std::hypot(x - burrowPressX_, y - burrowPressY_) < 7.0f * dpiScale_) return;
         burrowDragging_ = true;
+        pendingBurrowTargets_.clear();
         float sx = 0, sy = 0;
         if (!ClampedToFloorSnow(burrowPressX_, burrowPressY_, sx, sy)) return;
-        int anchorId = AttachStartNode(sx, sy);
+        int anchorId = AttachStartNode(sx, sy, false);
         int startId = AddBurrowNode(sx, sy);
         if (const BurrowNode* anchor = FindBurrowNode(anchorId)) {
             if (std::hypot(anchor->x - sx, anchor->y - sy) > 2.0f * dpiScale_) {
@@ -1307,6 +1336,7 @@ void SnowScene::BurrowMouseDragged(float x, float y) {
             }
         }
         activeDragNodeId_ = startId;
+        lastBurrowTipNodeId_ = startId;
         int dIdx = AcquireDigger(sx, sy);
         activeDragDiggerIndex_ = dIdx;
         auto& d = burrowDiggers_[dIdx];
@@ -1332,6 +1362,7 @@ void SnowScene::BurrowMouseDragged(float x, float y) {
     int newId = AddBurrowNode(cx, cy);
     burrowEdges_.push_back(BurrowEdge{ activeDragNodeId_, newId, 1.0f });
     activeDragNodeId_ = newId;
+    lastBurrowTipNodeId_ = newId;
     burrowDirty_ = true;
 
     if (activeDragDiggerIndex_ >= 0 && activeDragDiggerIndex_ < static_cast<int>(burrowDiggers_.size())) {
@@ -1377,19 +1408,33 @@ void SnowScene::BurrowMouseUp(float x, float y) {
     StartClickDig(tx, ty);
 }
 
-void SnowScene::StartClickDig(float targetX, float targetY) {
-    int startId = AttachStartNode(targetX, targetY);
+void SnowScene::StartClickDig(float targetX, float targetY, int forcedDiggerIdx) {
+    if (forcedDiggerIdx < 0) {
+        for (const auto& d : burrowDiggers_) {
+            if (d.diggingEdgeIndex >= 0) {
+                if (pendingBurrowTargets_.size() < 12) {
+                    pendingBurrowTargets_.emplace_back(targetX, targetY);
+                }
+                return;
+            }
+        }
+    }
+
+    int startId = AttachStartNode(targetX, targetY, true);
     const BurrowNode* startNode = FindBurrowNode(startId);
     if (!startNode) return;
     float startX = startNode->x;
     float startY = startNode->y;
     float dist = std::hypot(targetX - startX, targetY - startY);
     int targetId = AddBurrowNode(targetX, targetY);
+    lastBurrowTipNodeId_ = targetId;
 
     if (dist < 8.0f * dpiScale_) {
         burrowEdges_.push_back(BurrowEdge{ startId, targetId, 1.0f });
         burrowDirty_ = true;
-        int dIdx = AcquireDigger(targetX, targetY);
+        int dIdx = (forcedDiggerIdx >= 0 && forcedDiggerIdx < static_cast<int>(burrowDiggers_.size()))
+            ? forcedDiggerIdx
+            : AcquireDigger(targetX, targetY);
         auto& d = burrowDiggers_[dIdx];
         d.diggingEdgeIndex = -1;
         d.currentNodeId = targetId;
@@ -1399,6 +1444,11 @@ void SnowScene::StartClickDig(float targetX, float targetY) {
         d.walking = false;
         d.stateTimer = RandDouble(2.0, 4.0);
         for (int k = 0; k < 4; ++k) SpawnSweepSpray(targetX, targetY, RandDouble(0, 1) < 0.5 ? 1.0f : -1.0f);
+        if (!pendingBurrowTargets_.empty()) {
+            auto next = pendingBurrowTargets_.front();
+            pendingBurrowTargets_.erase(pendingBurrowTargets_.begin());
+            StartClickDig(next.first, next.second, dIdx);
+        }
         return;
     }
 
@@ -1406,7 +1456,9 @@ void SnowScene::StartClickDig(float targetX, float targetY) {
     burrowEdges_.push_back(BurrowEdge{ startId, targetId, 0.02f });
     burrowDirty_ = true;
 
-    int dIdx = AcquireDigger(startX, startY);
+    int dIdx = (forcedDiggerIdx >= 0 && forcedDiggerIdx < static_cast<int>(burrowDiggers_.size()))
+        ? forcedDiggerIdx
+        : AcquireDigger(startX, startY);
     auto& d = burrowDiggers_[dIdx];
     d.diggingEdgeIndex = edgeIdx;
     d.currentNodeId = startId;
@@ -1423,6 +1475,8 @@ void SnowScene::ClearBurrows() {
     burrowNodes_.clear();
     burrowEdges_.clear();
     burrowDiggers_.clear();
+    lastBurrowTipNodeId_ = -1;
+    pendingBurrowTargets_.clear();
     hasBurrowPress_ = false;
     burrowDragging_ = false;
     activeDragNodeId_ = -1;
@@ -1458,9 +1512,14 @@ void SnowScene::PruneBurrowsInClearedSnow() {
     }
     burrowNodes_.erase(std::remove_if(burrowNodes_.begin(), burrowNodes_.end(),
         [&used](const BurrowNode& n) { return used.find(n.id) == used.end(); }), burrowNodes_.end());
+    if (lastBurrowTipNodeId_ >= 0 && used.find(lastBurrowTipNodeId_) == used.end()) {
+        lastBurrowTipNodeId_ = burrowNodes_.empty() ? -1 : burrowNodes_.back().id;
+    }
     burrowDirty_ = true;
 
     if (burrowEdges_.empty()) {
+        lastBurrowTipNodeId_ = -1;
+        pendingBurrowTargets_.clear();
         burrowDiggers_.clear();
     } else {
         for (auto& d : burrowDiggers_) {
@@ -1539,12 +1598,19 @@ void SnowScene::StepBurrowDiggers(double dt) {
                 SpawnSweepSpray(d.x, d.y, -d.facing);
             }
             if (e.progress >= 1.0f) {
+                int endNodeId = e.to;
                 d.diggingEdgeIndex = -1;
-                d.currentNodeId = e.to;
+                d.currentNodeId = endNodeId;
                 d.targetNodeId = -1;
                 d.walking = false;
                 d.stateTimer = RandDouble(2.2, 4.5);
                 d.slopeAngle = 0.0f;
+                lastBurrowTipNodeId_ = endNodeId;
+                if (!pendingBurrowTargets_.empty()) {
+                    auto next = pendingBurrowTargets_.front();
+                    pendingBurrowTargets_.erase(pendingBurrowTargets_.begin());
+                    StartClickDig(next.first, next.second, static_cast<int>(i));
+                }
             }
             continue;
         }

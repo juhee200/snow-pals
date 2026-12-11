@@ -128,6 +128,7 @@ final class SnowScene {
     private var leftInset: CGFloat
     private var rightInset: CGFloat
     private var topInset: CGFloat
+    private var bottomInset: CGFloat
     private var floorY: CGFloat
     private let scale: CGFloat
     private let pointsPerCm: CGFloat           // 모니터 실제 물리 크기 기준 1cm당 pt
@@ -158,6 +159,8 @@ final class SnowScene {
     private var burrowNodes: [BurrowNode] = []
     private var burrowEdges: [BurrowEdge] = []
     private var nextBurrowNodeId = 1
+    private var lastBurrowTipNodeId: Int?
+    private var pendingBurrowTargets: [CGPoint] = []
     private var burrowDiggers: [BurrowDigger] = []
     private var burrowDirty = false
     private var burrowPressPoint: CGPoint?
@@ -183,6 +186,7 @@ final class SnowScene {
         self.leftInset = leftInset
         self.rightInset = rightInset
         self.topInset = topInset
+        self.bottomInset = bottomInset
         self.floorY = size.height - bottomInset
         self.scale = scale
         self.pointsPerCm = pointsPerCm
@@ -324,6 +328,44 @@ final class SnowScene {
         sweeperActive = false
         sweeperLayer.isHidden = true
         clearBurrows()
+    }
+
+    /// Dock 표시·숨김·크기 변경이나 다른 모니터 이동 시 쌓인 눈과 눈굴을 유지한 채 바닥 기준선(floorY)을 부드럽게 맞춘다.
+    func updateInsets(left: CGFloat, right: CGFloat, top: CGFloat, bottom: CGFloat) {
+        let clampedBottom = max(0, min(size.height - 60, bottom))
+        let newFloorY = size.height - clampedBottom
+        let changed = abs(leftInset - left) > 0.5 || abs(rightInset - right) > 0.5
+            || abs(topInset - top) > 0.5 || abs(bottomInset - clampedBottom) > 0.5
+        guard changed else { return }
+
+        let deltaY = newFloorY - floorY
+        leftInset = left
+        rightInset = right
+        topInset = top
+        bottomInset = clampedBottom
+        floorY = newFloorY
+
+        if abs(deltaY) > 0.5 {
+            for i in burrowNodes.indices {
+                burrowNodes[i].pos.y = max(topInset + 4, min(floorY - 4, burrowNodes[i].pos.y + deltaY))
+            }
+            for digger in burrowDiggers {
+                digger.pos.y = max(topInset + 4, min(floorY - 4, digger.pos.y + deltaY))
+            }
+            for i in surfaces.indices where surfaces[i].key == Self.floorKey {
+                let s = surfaces[i]
+                surfaces[i] = Surface(key: s.key, y: floorY, left: s.left, right: s.right,
+                                      radius: s.radius, segments: s.segments)
+            }
+            burrowDirty = true
+        }
+
+        pilesDirty = true
+        lastPileBuild = -1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        outsideMask.path = buildOutsideWindowsPath()
+        CATransaction.commit()
     }
 
     // MARK: - 창 목록 반영
@@ -689,7 +731,7 @@ final class SnowScene {
             }
             // 창 안쪽은 집 안이므로 눈송이를 보이지 않는다. 창 옆면에 닿은 눈은 창 바깥쪽(양옆) 바닥에 쌓는다.
             let point = CGPoint(x: flake.x, y: flake.y)
-            if flake.y > size.height + 12 {
+            if flake.y > floorY + 8 {
                 recycle(at: index)
                 continue
             }
@@ -952,12 +994,13 @@ final class SnowScene {
 
     // MARK: - 눈 더미 윤곽 및 창 바깥 마스크
 
-    /// 모든 열려 있는 창을 제외한 "창 바깥" 영역만 채우는 비중첩 사각형 경로(CALayer 좌표계).
+    /// 모든 열려 있는 창과 하단 Dock 영역을 제외한 "창 바깥" 영역만 채우는 비중첩 사각형 경로(CALayer 좌표계).
     /// 창들이 서로 겹쳐 있어도 뚫리지 않도록 수평 띠 단위로 구간을 빼서 만든다.
     private func buildOutsideWindowsPath() -> CGPath {
         let path = CGMutablePath()
+        let yMin = max(0, min(size.height, bottomInset))
         let layerRects: [CGRect] = windowRects.compactMap { rect in
-            let y0 = max(0, size.height - rect.maxY)
+            let y0 = max(yMin, size.height - rect.maxY)
             let y1 = min(size.height, size.height - rect.minY)
             let x0 = max(0, rect.minX)
             let x1 = min(size.width, rect.maxX)
@@ -965,10 +1008,12 @@ final class SnowScene {
             return CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
         }
         if layerRects.isEmpty {
-            path.addRect(CGRect(origin: .zero, size: size))
+            if size.height > yMin {
+                path.addRect(CGRect(x: 0, y: yMin, width: size.width, height: size.height - yMin))
+            }
             return path
         }
-        var ys: [CGFloat] = [0, size.height]
+        var ys: [CGFloat] = [yMin, size.height]
         ys.reserveCapacity(layerRects.count * 2 + 2)
         for r in layerRects {
             ys.append(r.minY)
@@ -1043,6 +1088,8 @@ final class SnowScene {
     func isPointInFloorSnow(_ point: CGPoint) -> Bool {
         guard burrowEnabled, !suspended else { return false }
         guard point.x >= 0, point.x <= size.width, point.y >= 0, point.y <= floorY else { return false }
+        // Dock 자동 숨김 상태(bottomInset == 0)에서는 화면 맨 아래 가장자리를 비워 두어 Dock 호출을 방해하지 않는다.
+        if bottomInset < 4 && point.y >= size.height - 8 { return false }
         if windowRects.contains(where: { $0.contains(point) }) { return false }
         let h = floorHeightAt(point.x)
         guard h >= 14 else { return false }
@@ -1078,14 +1125,16 @@ final class SnowScene {
         if !burrowDragging {
             if hypot(point.x - press.x, point.y - press.y) < 7 { return }
             burrowDragging = true
+            pendingBurrowTargets.removeAll()
             guard let startClamped = clampedToFloorSnow(press) else { return }
-            let anchorId = attachStartNode(for: startClamped)
+            let anchorId = attachStartNode(for: startClamped, preferLastTip: false)
             let startNodeId = addBurrowNode(at: startClamped)
             if hypot(nodePosition(anchorId)!.x - startClamped.x,
                      nodePosition(anchorId)!.y - startClamped.y) > 2 {
                 burrowEdges.append(BurrowEdge(from: anchorId, to: startNodeId, progress: 1))
             }
             activeDragNodeId = startNodeId
+            lastBurrowTipNodeId = startNodeId
             let digger = acquireDigger(near: startClamped)
             digger.diggingEdgeIndex = nil
             digger.currentNodeId = startNodeId
@@ -1106,6 +1155,7 @@ final class SnowScene {
         let newId = addBurrowNode(at: clamped)
         burrowEdges.append(BurrowEdge(from: prevId, to: newId, progress: 1))
         activeDragNodeId = newId
+        lastBurrowTipNodeId = newId
         burrowDirty = true
 
         if let digger = activeDragDigger {
@@ -1143,16 +1193,24 @@ final class SnowScene {
         startClickDig(to: target)
     }
 
-    private func startClickDig(to target: CGPoint) {
-        let startId = attachStartNode(for: target)
+    private func startClickDig(to target: CGPoint, forcedDigger: BurrowDigger? = nil) {
+        if forcedDigger == nil && burrowDiggers.contains(where: { $0.diggingEdgeIndex != nil }) {
+            if pendingBurrowTargets.count < 12 {
+                pendingBurrowTargets.append(target)
+            }
+            return
+        }
+
+        let startId = attachStartNode(for: target, preferLastTip: true)
         guard let startPos = nodePosition(startId) else { return }
         let dist = hypot(target.x - startPos.x, target.y - startPos.y)
         let targetId = addBurrowNode(at: target)
+        lastBurrowTipNodeId = targetId
 
         if dist < 8 {
             burrowEdges.append(BurrowEdge(from: startId, to: targetId, progress: 1))
             burrowDirty = true
-            let digger = acquireDigger(near: target)
+            let digger = forcedDigger ?? acquireDigger(near: target)
             digger.diggingEdgeIndex = nil
             digger.currentNodeId = targetId
             digger.targetNodeId = nil
@@ -1160,6 +1218,10 @@ final class SnowScene {
             digger.walking = false
             digger.stateTimer = .random(in: 2.0...4.0)
             for _ in 0..<4 { spawnSweepSpray(x: target.x, y: target.y, facing: Bool.random() ? 1 : -1) }
+            if !pendingBurrowTargets.isEmpty {
+                let nextTarget = pendingBurrowTargets.removeFirst()
+                startClickDig(to: nextTarget, forcedDigger: digger)
+            }
             return
         }
 
@@ -1167,7 +1229,7 @@ final class SnowScene {
         burrowEdges.append(BurrowEdge(from: startId, to: targetId, progress: 0.02))
         burrowDirty = true
 
-        let digger = acquireDigger(near: startPos)
+        let digger = forcedDigger ?? acquireDigger(near: startPos)
         digger.diggingEdgeIndex = edgeIndex
         digger.currentNodeId = startId
         digger.targetNodeId = targetId
@@ -1178,8 +1240,31 @@ final class SnowScene {
         digger.fade = max(digger.fade, 0.4)
     }
 
-    /// 클릭/드래그 목표 지점에 대해 가장 가까운 기존 눈굴 지점 또는 눈 표면 입구에 노드를 연결한다.
-    private func attachStartNode(for target: CGPoint) -> Int {
+    /// 두 지점 사이에 창이나 빈 공간으로 끊기지 않고 바닥 눈이 이어져 있는지 확인한다.
+    private func hasContinuousFloorSnow(from a: CGPoint, to b: CGPoint) -> Bool {
+        let dist = hypot(b.x - a.x, b.y - a.y)
+        let steps = max(2, min(16, Int(dist / 28)))
+        for k in 1..<steps {
+            let t = CGFloat(k) / CGFloat(steps)
+            let sx = a.x + (b.x - a.x) * t
+            let sy = a.y + (b.y - a.y) * t
+            if floorHeightAt(sx) < 4 { return false }
+            let checkPt = CGPoint(x: sx, y: min(sy, floorY - 4))
+            if windowRects.contains(where: { $0.contains(checkPt) }) { return false }
+        }
+        return true
+    }
+
+    /// 클릭/드래그 목표 지점에 대해 마지막 굴 끝지점(우선), 기존 눈굴, 또는 눈 표면 입구에 노드를 연결한다.
+    private func attachStartNode(for target: CGPoint, preferLastTip: Bool) -> Int {
+        // 0. 마지막으로 판 굴의 제일 끝지점이 있고 눈이 이어져 있으면 그 끝지점에서 바로 뻗어나간다.
+        if let tipId = lastBurrowTipNodeId, let tipPos = nodePosition(tipId),
+           hasContinuousFloorSnow(from: tipPos, to: target) {
+            if preferLastTip || hypot(tipPos.x - target.x, tipPos.y - target.y) <= 220 {
+                return tipId
+            }
+        }
+
         // 1. 가장 가까운 눈 표면 입구 탐색
         var bestSurfacePt = CGPoint(x: target.x, y: floorY - floorHeightAt(target.x) - 2)
         var bestSurfaceDist = hypot(bestSurfacePt.x - target.x, bestSurfacePt.y - target.y)
@@ -1304,6 +1389,8 @@ final class SnowScene {
     private func clearBurrows() {
         burrowNodes.removeAll()
         burrowEdges.removeAll()
+        lastBurrowTipNodeId = nil
+        pendingBurrowTargets.removeAll()
         for d in burrowDiggers { d.layer.removeFromSuperlayer() }
         burrowDiggers.removeAll()
         burrowPressPoint = nil
@@ -1336,8 +1423,13 @@ final class SnowScene {
         burrowEdges = keptEdges
         let usedIds = Set(burrowEdges.flatMap { [$0.from, $0.to] })
         burrowNodes.removeAll { !usedIds.contains($0.id) }
+        if let tip = lastBurrowTipNodeId, !usedIds.contains(tip) {
+            lastBurrowTipNodeId = burrowNodes.last?.id
+        }
         burrowDirty = true
         if burrowEdges.isEmpty {
+            lastBurrowTipNodeId = nil
+            pendingBurrowTargets.removeAll()
             for d in burrowDiggers { d.layer.removeFromSuperlayer() }
             burrowDiggers.removeAll()
         } else {
@@ -1430,6 +1522,11 @@ final class SnowScene {
                     digger.walking = false
                     digger.stateTimer = .random(in: 2.2...4.5)
                     digger.slopeAngle = 0
+                    lastBurrowTipNodeId = edge.to
+                    if !pendingBurrowTargets.isEmpty {
+                        let nextTarget = pendingBurrowTargets.removeFirst()
+                        startClickDig(to: nextTarget, forcedDigger: digger)
+                    }
                 }
                 continue
             }

@@ -199,11 +199,12 @@ private:
 
     float FloorHeightAt(float x) const;
     bool ClampedToFloorSnow(float x, float y, float& outX, float& outY) const;
+    bool HasContinuousFloorSnow(float ax, float ay, float bx, float by) const;
     int AddBurrowNode(float x, float y);
     const BurrowNode* FindBurrowNode(int id) const;
     std::vector<int> NeighborNodes(int nodeId) const;
-    int AttachStartNode(float targetX, float targetY);
-    void StartClickDig(float targetX, float targetY);
+    int AttachStartNode(float targetX, float targetY, bool preferLastTip);
+    void StartClickDig(float targetX, float targetY, int forcedDiggerIdx = -1);
     int AcquireDigger(float nearX, float nearY);
     void AssignDiggerSkins();
     void ClearBurrows();
@@ -260,6 +261,8 @@ private:
     std::vector<BurrowEdge> burrowEdges_;
     std::vector<BurrowDigger> burrowDiggers_;
     int nextBurrowNodeId_ = 1;
+    int lastBurrowTipNodeId_ = -1;
+    std::vector<std::pair<float, float>> pendingBurrowTargets_;
     bool hasBurrowPress_ = false;
     float burrowPressX_ = 0;
     float burrowPressY_ = 0;

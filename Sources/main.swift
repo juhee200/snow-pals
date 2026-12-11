@@ -38,6 +38,7 @@ private final class OverlayContentView: NSView {
 
 /// 모니터 한 대를 덮는 투명 창과 그 안의 SnowScene.
 final class Overlay {
+    let displayID: CGDirectDisplayID
     let window: NSWindow
     let scene: SnowScene
     let origin: CGPoint   // 이 화면 좌상단의 CG 전역 좌표
@@ -45,10 +46,14 @@ final class Overlay {
 
     var isDraggingBurrow: Bool { contentView.isDraggingBurrow }
 
+    static func displayID(of screen: NSScreen) -> CGDirectDisplayID {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+    }
+
     init(screen: NSScreen, primaryHeight: CGFloat) {
         let frame = screen.frame
         origin = CGPoint(x: frame.minX, y: primaryHeight - frame.maxY)
-        let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+        displayID = Self.displayID(of: screen)
         let physicalMM = CGDisplayScreenSize(displayID)
         let rawPtPerCm = physicalMM.height > 10 ? frame.height / (physicalMM.height / 10.0) : 38.0
         let pointsPerCm = max(28, min(65, rawPtPerCm))
@@ -65,8 +70,8 @@ final class Overlay {
         window.hasShadow = false
         window.ignoresMouseEvents = true      // 평소에는 클릭이 전부 아래 창으로 지나간다.
         window.isReleasedWhenClosed = false
-        // 일반 창과 Dock보다 위, 메뉴 막대보다 아래. 전체 화면 Space(.fullScreenAuxiliary)에는 표시하지 않는다.
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) - 1)
+        // 일반·플로팅 창보다는 위, Dock과 메뉴 막대보다는 아래에 두어 하단 Dock이 눈 뒤에 가려지지 않게 한다.
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         let view = OverlayContentView(frame: CGRect(origin: .zero, size: frame.size))
         view.scene = scene
@@ -76,6 +81,16 @@ final class Overlay {
         window.contentView = view
         window.setFrame(frame, display: true)
         window.orderFrontRegardless()
+    }
+
+    func syncVisibleFrame(from screen: NSScreen) {
+        let frame = screen.frame
+        scene.updateInsets(
+            left: screen.visibleFrame.minX - frame.minX,
+            right: frame.maxX - screen.visibleFrame.maxX,
+            top: frame.maxY - screen.visibleFrame.maxY,
+            bottom: screen.visibleFrame.minY - frame.minY
+        )
     }
 }
 
@@ -242,7 +257,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc private func screensChanged() { rebuildOverlays() }
+    @objc private func screensChanged() {
+        let screens = NSScreen.screens
+        if screens.count == overlays.count && zip(screens, overlays).allSatisfy({
+            Overlay.displayID(of: $0.0) == $0.1.displayID && $0.0.frame == $0.1.window.frame
+        }) {
+            for (screen, overlay) in zip(screens, overlays) {
+                overlay.syncVisibleFrame(from: screen)
+            }
+            return
+        }
+        rebuildOverlays()
+    }
 
     @objc private func spaceChanged() { windowsMovedAt = CACurrentMediaTime() }
 
@@ -371,6 +397,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 windowsMovedAt = now
             }
             windows = current
+        }
+        // Dock 크기 변경·자동 숨김 토글·모니터 이동 시에도 눈을 지우지 않고 바닥선을 맞춰 준다.
+        if tickCount % 60 == 0 {
+            let screensByID = Dictionary(uniqueKeysWithValues: NSScreen.screens.map { (Overlay.displayID(of: $0), $0) })
+            for overlay in overlays {
+                if let screen = screensByID[overlay.displayID] {
+                    overlay.syncVisibleFrame(from: screen)
+                }
+            }
         }
         let mouse = NSEvent.mouseLocation
         let popoverOpen = menuPopover?.isShown ?? false

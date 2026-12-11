@@ -282,7 +282,9 @@ MonitorOverlay::MonitorOverlay(GraphicsContext& gfx, HINSTANCE hInstance, HMONIT
         dpiScale, pointsPerCm);
 
     ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
-    SetWindowPos(hwnd_, HWND_TOPMOST, mon.left, mon.top, pixelWidth_, pixelHeight_,
+    // Keep overlay above normal windows while staying below the Windows Taskbar.
+    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    SetWindowPos(hwnd_, taskbar ? taskbar : HWND_TOPMOST, mon.left, mon.top, pixelWidth_, pixelHeight_,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
     valid_ = true;
 }
