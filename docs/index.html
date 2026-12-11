@@ -1408,15 +1408,12 @@
 
       const macBtn = document.getElementById("download-mac-btn");
       const winBtn = document.getElementById("download-win-btn");
-      const group = document.getElementById("cta-group");
       if (os === "win") {
         winBtn.className = "btn-primary";
         macBtn.className = "btn-secondary";
-        group.prepend(winBtn);
       } else {
         macBtn.className = "btn-primary";
         winBtn.className = "btn-secondary";
-        group.prepend(macBtn);
       }
     }
 
