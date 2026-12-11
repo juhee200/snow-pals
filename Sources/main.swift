@@ -1,11 +1,49 @@
 import AppKit
 import ServiceManagement
 
+/// 포커스를 빼앗지 않고 바닥 눈 클릭·드래그만 받는 투명 오버레이 창.
+private final class OverlayWindow: NSWindow {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
+private final class OverlayContentView: NSView {
+    weak var scene: SnowScene?
+    var isDraggingBurrow = false
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    private func simPoint(from event: NSEvent) -> CGPoint {
+        let loc = convert(event.locationInWindow, from: nil)
+        return CGPoint(x: loc.x, y: bounds.height - loc.y)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let pt = simPoint(from: event)
+        isDraggingBurrow = true
+        scene?.burrowMouseDown(at: pt)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard isDraggingBurrow else { return }
+        scene?.burrowMouseDragged(at: simPoint(from: event))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard isDraggingBurrow else { return }
+        isDraggingBurrow = false
+        scene?.burrowMouseUp(at: simPoint(from: event))
+    }
+}
+
 /// 모니터 한 대를 덮는 투명 창과 그 안의 SnowScene.
 final class Overlay {
     let window: NSWindow
     let scene: SnowScene
     let origin: CGPoint   // 이 화면 좌상단의 CG 전역 좌표
+    private let contentView: OverlayContentView
+
+    var isDraggingBurrow: Bool { contentView.isDraggingBurrow }
 
     init(screen: NSScreen, primaryHeight: CGFloat) {
         let frame = screen.frame
@@ -21,18 +59,20 @@ final class Overlay {
                           bottomInset: screen.visibleFrame.minY - frame.minY,
                           scale: screen.backingScaleFactor,
                           pointsPerCm: pointsPerCm)
-        window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window = OverlayWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
-        window.ignoresMouseEvents = true      // 클릭은 전부 아래 창으로 지나간다.
+        window.ignoresMouseEvents = true      // 평소에는 클릭이 전부 아래 창으로 지나간다.
         window.isReleasedWhenClosed = false
         // 일반 창과 Dock보다 위, 메뉴 막대보다 아래. 전체 화면 Space(.fullScreenAuxiliary)에는 표시하지 않는다.
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) - 1)
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        let view = NSView(frame: CGRect(origin: .zero, size: frame.size))
+        let view = OverlayContentView(frame: CGRect(origin: .zero, size: frame.size))
+        view.scene = scene
         view.layer = scene.rootLayer
         view.wantsLayer = true
+        contentView = view
         window.contentView = view
         window.setFrame(frame, display: true)
         window.orderFrontRegardless()
@@ -82,6 +122,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         get { defaults.object(forKey: "sweeperEnabled") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "sweeperEnabled") }
     }
+    private var burrowEnabled: Bool {
+        get { defaults.object(forKey: "burrowEnabled") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "burrowEnabled") }
+    }
     private var palCount: Int {
         get { defaults.object(forKey: "palCount") as? Int ?? 3 }
         set { defaults.set(newValue, forKey: "palCount") }
@@ -127,6 +171,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onToggleSweeper: { [weak self] on in
                 self?.sweeperEnabled = on
+                self?.applySettings()
+            },
+            onToggleBurrow: { [weak self] on in
+                self?.burrowEnabled = on
                 self?.applySettings()
             },
             onSelectTheme: { [weak self] raw in
@@ -297,9 +345,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             overlay.scene.setSpriteSets(assigned)
             overlay.scene.setSweeperImage(sweeperImage)
             overlay.scene.sweeperEnabled = sweeperEnabled
+            overlay.scene.burrowEnabled = burrowEnabled
             overlay.scene.snowing = snowing
             overlay.scene.intensity = intensity
             overlay.scene.setPalCount(palCount)
+            if !burrowEnabled && !overlay.isDraggingBurrow {
+                overlay.window.ignoresMouseEvents = true
+            }
         }
         refreshPopoverIfShown()
     }
@@ -320,6 +372,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             windows = current
         }
+        let mouse = NSEvent.mouseLocation
+        let popoverOpen = menuPopover?.isShown ?? false
         for overlay in overlays {
             if let windows {
                 overlay.scene.updateWindows(windows.map {
@@ -327,6 +381,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 })
             }
             overlay.scene.step(dt)
+
+            // 권한 없이 현재 커서 위치만 확인해, 바닥 눈 위(창 바깥)일 때만 클릭·드래그를 받는다.
+            let shouldCapture: Bool
+            if overlay.isDraggingBurrow {
+                shouldCapture = true
+            } else if burrowEnabled && !popoverOpen && overlay.window.frame.contains(mouse) {
+                let simPt = CGPoint(x: mouse.x - overlay.window.frame.minX,
+                                    y: overlay.window.frame.maxY - mouse.y)
+                shouldCapture = overlay.scene.isPointInFloorSnow(simPt)
+            } else {
+                shouldCapture = false
+            }
+            let wantIgnore = !shouldCapture
+            if overlay.window.ignoresMouseEvents != wantIgnore {
+                overlay.window.ignoresMouseEvents = wantIgnore
+            }
         }
     }
 
@@ -396,6 +466,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             snowing: snowing,
             intensity: intensity,
             sweeperEnabled: sweeperEnabled,
+            burrowEnabled: burrowEnabled,
             selectedThemeRaw: currentTheme.rawValue,
             themes: themeOptions,
             palCount: palCount,

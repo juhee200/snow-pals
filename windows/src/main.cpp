@@ -36,6 +36,7 @@ constexpr UINT WM_UPDATE_INSTALL_DONE = WM_APP + 3;
 enum MenuId : UINT {
     IDM_SNOWING = 1001,
     IDM_SWEEPER = 1002,
+    IDM_BURROW = 1003,
     IDM_INTENSITY_LIGHT = 1010,
     IDM_INTENSITY_NORMAL = 1011,
     IDM_INTENSITY_HEAVY = 1012,
@@ -441,9 +442,13 @@ private:
             ov->Scene().SetSpriteSets(assigned);
             ov->Scene().SetSweeperImage(sweeper);
             ov->Scene().SetSweeperEnabled(sweeperEnabled_);
+            ov->Scene().SetBurrowEnabled(burrowEnabled_);
             ov->Scene().SetSnowing(snowing_);
             ov->Scene().SetIntensity(intensity_);
             ov->Scene().SetPalCount(palCount_);
+            if (!burrowEnabled_ && !ov->IsMouseDown()) {
+                ov->SetMouseCaptureEnabled(false);
+            }
         }
     }
 
@@ -466,6 +471,9 @@ private:
             }
         }
 
+        POINT cursor{};
+        bool hasCursor = (GetCursorPos(&cursor) != FALSE);
+
         for (auto& ov : overlays_) {
             if (queryWindows) {
                 std::vector<TrackedWindow> localWindows;
@@ -481,6 +489,17 @@ private:
                 ov->Scene().UpdateWindows(localWindows);
             }
             ov->Scene().Step(dt);
+
+            bool shouldCapture = false;
+            if (ov->IsMouseDown()) {
+                shouldCapture = true;
+            } else if (burrowEnabled_ && hasCursor) {
+                float lx = static_cast<float>(cursor.x) - ov->OriginX();
+                float ly = static_cast<float>(cursor.y) - ov->OriginY();
+                shouldCapture = ov->Scene().IsPointInFloorSnow(lx, ly);
+            }
+            ov->SetMouseCaptureEnabled(shouldCapture);
+
             ov->RenderAndPresent();
         }
     }
@@ -491,6 +510,8 @@ private:
                     LText(L"눈 내리기", L"Snowfall"));
         AppendMenuW(menu, MF_STRING | (sweeperEnabled_ ? MF_CHECKED : 0), IDM_SWEEPER,
                     LText(L"바닥 눈 청소부 (끄면 계속 쌓임)", L"Floor Snow Sweeper"));
+        AppendMenuW(menu, MF_STRING | (burrowEnabled_ ? MF_CHECKED : 0), IDM_BURROW,
+                    LText(L"바닥 눈굴 파기 (클릭·드래그)", L"Floor Snow Burrow (Click & Drag)"));
 
         HMENU amountMenu = CreatePopupMenu();
         AppendMenuW(amountMenu, MF_STRING | (intensity_ == 0.5 ? MF_CHECKED : 0), IDM_INTENSITY_LIGHT, LText(L"적게", L"Light"));
@@ -564,6 +585,11 @@ private:
                 break;
             case IDM_SWEEPER:
                 sweeperEnabled_ = !sweeperEnabled_;
+                SaveSettings();
+                ApplySettings();
+                break;
+            case IDM_BURROW:
+                burrowEnabled_ = !burrowEnabled_;
                 SaveSettings();
                 ApplySettings();
                 break;
@@ -693,6 +719,7 @@ private:
             try {
                 if (k == "snowing") snowing_ = (v != "0");
                 else if (k == "sweeperEnabled") sweeperEnabled_ = (v != "0");
+                else if (k == "burrowEnabled") burrowEnabled_ = (v != "0");
                 else if (k == "intensity") {
                     double d = std::stod(v);
                     if (d == 0.5 || d == 1.0 || d == 2.0) intensity_ = d;
@@ -715,6 +742,7 @@ private:
         if (!out.is_open()) return;
         out << "snowing=" << (snowing_ ? 1 : 0) << "\n";
         out << "sweeperEnabled=" << (sweeperEnabled_ ? 1 : 0) << "\n";
+        out << "burrowEnabled=" << (burrowEnabled_ ? 1 : 0) << "\n";
         out << "intensity=" << intensity_ << "\n";
         out << "palCount=" << palCount_ << "\n";
         const char* themeStr = "chiikawa";
@@ -744,6 +772,7 @@ private:
 
     bool snowing_ = true;
     bool sweeperEnabled_ = true;
+    bool burrowEnabled_ = true;
     double intensity_ = 1.0;
     int palCount_ = 3;
     Theme theme_ = Theme::Chiikawa;

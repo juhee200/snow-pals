@@ -7,9 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build/publish (e.g. v1.6.3). Leave blank to use Info.plist version."
+        description: "Release tag to build/publish (e.g. v1.8.0). Leave blank to use Info.plist version."
         required: false
         default: ""
+      publish:
+        description: "Publish GitHub Release & update Homebrew tap (set false for build-only verification)"
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: write
@@ -89,6 +94,7 @@ jobs:
 
   publish-release:
     needs: [prepare, build-macos, build-windows]
+    if: github.event_name == 'push' || inputs.publish == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -122,6 +128,7 @@ jobs:
 
   update-homebrew-tap:
     needs: [prepare, build-macos, publish-release]
+    if: github.event_name == 'push' || inputs.publish == true
     runs-on: ubuntu-latest
     steps:
       - name: Update juhee200/homebrew-tap Casks/snowpals.rb

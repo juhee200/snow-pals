@@ -11,6 +11,7 @@ struct MenuPopoverState {
     let snowing: Bool
     let intensity: Double
     let sweeperEnabled: Bool
+    let burrowEnabled: Bool
     let selectedThemeRaw: String
     let themes: [ThemeOptionViewData]
     let palCount: Int
@@ -26,6 +27,7 @@ struct MenuPopoverActions {
     let onToggleSnowing: (Bool) -> Void
     let onSelectIntensity: (Double) -> Void
     let onToggleSweeper: (Bool) -> Void
+    let onToggleBurrow: (Bool) -> Void
     let onSelectTheme: (String) -> Void
     let onSelectPalCount: (Int) -> Void
     let onClearSnow: () -> Void
@@ -350,6 +352,9 @@ final class MenuPopoverController: NSViewController {
     private let sweeperSubLabel = NSTextField(labelWithString: "")
     private let sweeperSwitch = NSSwitch()
 
+    private let burrowSubLabel = NSTextField(labelWithString: "")
+    private let burrowSwitch = NSSwitch()
+
     private let themeGridStack = NSStackView()
     private var themeButtons: [(raw: String, button: ThemeCardButton)] = []
 
@@ -490,9 +495,9 @@ final class MenuPopoverController: NSViewController {
         ])
         root.addArrangedSubview(amountCard)
 
-        // 3. 바닥 눈 청소부 ON/OFF 카드
-        let sweeperCard = CardView()
-        sweeperCard.translatesAutoresizingMaskIntoConstraints = false
+        // 3. 바닥 눈 청소부 + 눈굴 파기 통합 카드
+        let floorCard = CardView()
+        floorCard.translatesAutoresizingMaskIntoConstraints = false
 
         sweeperIconView.imageScaling = .scaleProportionallyUpOrDown
         sweeperIconView.translatesAutoresizingMaskIntoConstraints = false
@@ -520,17 +525,60 @@ final class MenuPopoverController: NSViewController {
         sweeperRow.orientation = .horizontal
         sweeperRow.alignment = .centerY
         sweeperRow.spacing = 9
-        sweeperRow.translatesAutoresizingMaskIntoConstraints = false
-        sweeperCard.addSubview(sweeperRow)
+
+        let floorDivider = NSBox()
+        floorDivider.boxType = .separator
+
+        let burrowIcon = NSImageView()
+        burrowIcon.image = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: nil)
+        burrowIcon.contentTintColor = Palette.sky
+        burrowIcon.imageScaling = .scaleProportionallyUpOrDown
+        burrowIcon.translatesAutoresizingMaskIntoConstraints = false
+
+        let burrowTitle = NSTextField(labelWithString: "바닥 눈굴 파기")
+        burrowTitle.font = .systemFont(ofSize: 12.5, weight: .semibold)
+
+        burrowSubLabel.font = .systemFont(ofSize: 10.5, weight: .regular)
+        burrowSubLabel.textColor = .secondaryLabelColor
+        burrowSubLabel.lineBreakMode = .byTruncatingTail
+
+        let burrowText = NSStackView(views: [burrowTitle, burrowSubLabel])
+        burrowText.orientation = .vertical
+        burrowText.alignment = .leading
+        burrowText.spacing = 2
+
+        let burrowSpacer = NSView()
+        burrowSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        burrowSwitch.controlSize = .small
+        burrowSwitch.target = self
+        burrowSwitch.action = #selector(burrowSwitchChanged)
+
+        let burrowRow = NSStackView(views: [burrowIcon, burrowText, burrowSpacer, burrowSwitch])
+        burrowRow.orientation = .horizontal
+        burrowRow.alignment = .centerY
+        burrowRow.spacing = 9
+
+        let floorStack = NSStackView(views: [sweeperRow, floorDivider, burrowRow])
+        floorStack.orientation = .vertical
+        floorStack.alignment = .leading
+        floorStack.spacing = 8
+        floorStack.translatesAutoresizingMaskIntoConstraints = false
+        floorCard.addSubview(floorStack)
         NSLayoutConstraint.activate([
-            sweeperIconView.widthAnchor.constraint(equalToConstant: 28),
-            sweeperIconView.heightAnchor.constraint(equalToConstant: 28),
-            sweeperRow.topAnchor.constraint(equalTo: sweeperCard.topAnchor, constant: 10),
-            sweeperRow.bottomAnchor.constraint(equalTo: sweeperCard.bottomAnchor, constant: -10),
-            sweeperRow.leadingAnchor.constraint(equalTo: sweeperCard.leadingAnchor, constant: 11),
-            sweeperRow.trailingAnchor.constraint(equalTo: sweeperCard.trailingAnchor, constant: -11),
+            sweeperIconView.widthAnchor.constraint(equalToConstant: 26),
+            sweeperIconView.heightAnchor.constraint(equalToConstant: 26),
+            burrowIcon.widthAnchor.constraint(equalToConstant: 22),
+            burrowIcon.heightAnchor.constraint(equalToConstant: 22),
+            floorStack.topAnchor.constraint(equalTo: floorCard.topAnchor, constant: 10),
+            floorStack.bottomAnchor.constraint(equalTo: floorCard.bottomAnchor, constant: -10),
+            floorStack.leadingAnchor.constraint(equalTo: floorCard.leadingAnchor, constant: 11),
+            floorStack.trailingAnchor.constraint(equalTo: floorCard.trailingAnchor, constant: -11),
+            sweeperRow.widthAnchor.constraint(equalTo: floorStack.widthAnchor),
+            floorDivider.widthAnchor.constraint(equalTo: floorStack.widthAnchor),
+            burrowRow.widthAnchor.constraint(equalTo: floorStack.widthAnchor),
         ])
-        root.addArrangedSubview(sweeperCard)
+        root.addArrangedSubview(floorCard)
 
         // 4. 캐릭터 테마 (비주얼 카드 그리드)
         let themeCard = CardView()
@@ -665,7 +713,7 @@ final class MenuPopoverController: NSViewController {
             effect.widthAnchor.constraint(equalToConstant: width),
             headerCard.widthAnchor.constraint(equalTo: root.widthAnchor),
             amountCard.widthAnchor.constraint(equalTo: root.widthAnchor),
-            sweeperCard.widthAnchor.constraint(equalTo: root.widthAnchor),
+            floorCard.widthAnchor.constraint(equalTo: root.widthAnchor),
             themeCard.widthAnchor.constraint(equalTo: root.widthAnchor),
             palCard.widthAnchor.constraint(equalTo: root.widthAnchor),
             actionRow1.widthAnchor.constraint(equalTo: root.widthAnchor),
@@ -691,6 +739,11 @@ final class MenuPopoverController: NSViewController {
         sweeperSubLabel.stringValue = state.sweeperEnabled
             ? "1cm 쌓이면 자동으로 쓸어 치워요"
             : "꺼짐 · 바닥에 눈이 끝없이 쌓여요"
+
+        burrowSwitch.state = state.burrowEnabled ? .on : .off
+        burrowSubLabel.stringValue = state.burrowEnabled
+            ? "바닥 눈을 클릭·드래그해 눈굴을 파요"
+            : "꺼짐 · 바닥 눈도 클릭이 통과해요"
 
         rebuildThemesIfNeeded(state.themes, selectedRaw: state.selectedThemeRaw)
 
@@ -765,6 +818,10 @@ final class MenuPopoverController: NSViewController {
 
     @objc private func sweeperSwitchChanged() {
         actions.onToggleSweeper(sweeperSwitch.state == .on)
+    }
+
+    @objc private func burrowSwitchChanged() {
+        actions.onToggleBurrow(burrowSwitch.state == .on)
     }
 
     @objc private func loginCheckChanged() {

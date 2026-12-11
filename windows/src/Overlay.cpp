@@ -1,26 +1,94 @@
 #include "Overlay.h"
 
 #include <shellscalingapi.h>
+#include <windowsx.h>
 #include <algorithm>
 
 namespace {
 
 constexpr wchar_t kOverlayClassName[] = L"SnowPalsOverlayWindow";
 
-LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+} // namespace
+
+LRESULT CALLBACK MonitorOverlay::StaticWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    MonitorOverlay* self = nullptr;
+    if (msg == WM_NCCREATE) {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
+        self = reinterpret_cast<MonitorOverlay*>(cs->lpCreateParams);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
+    } else {
+        self = reinterpret_cast<MonitorOverlay*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    }
+    if (self) return self->HandleMessage(hwnd, msg, wParam, lParam);
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+LRESULT MonitorOverlay::HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_NCHITTEST:
-            return HTTRANSPARENT;
+            return (captureMouse_ || mouseDown_) ? HTCLIENT : HTTRANSPARENT;
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         case WM_ERASEBKGND:
             return 1;
+        case WM_LBUTTONDOWN: {
+            if (scene_) {
+                float x = static_cast<float>(GET_X_LPARAM(lParam));
+                float y = static_cast<float>(GET_Y_LPARAM(lParam));
+                mouseDown_ = true;
+                SetCapture(hwnd);
+                scene_->BurrowMouseDown(x, y);
+            }
+            return 0;
+        }
+        case WM_MOUSEMOVE: {
+            if (mouseDown_ && scene_) {
+                float x = static_cast<float>(GET_X_LPARAM(lParam));
+                float y = static_cast<float>(GET_Y_LPARAM(lParam));
+                scene_->BurrowMouseDragged(x, y);
+            }
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            if (mouseDown_) {
+                mouseDown_ = false;
+                if (GetCapture() == hwnd) ReleaseCapture();
+                if (scene_) {
+                    float x = static_cast<float>(GET_X_LPARAM(lParam));
+                    float y = static_cast<float>(GET_Y_LPARAM(lParam));
+                    scene_->BurrowMouseUp(x, y);
+                }
+            }
+            return 0;
+        }
+        case WM_CAPTURECHANGED: {
+            if (mouseDown_) {
+                mouseDown_ = false;
+                if (scene_) {
+                    POINT pt{};
+                    GetCursorPos(&pt);
+                    ScreenToClient(hwnd, &pt);
+                    scene_->BurrowMouseUp(static_cast<float>(pt.x), static_cast<float>(pt.y));
+                }
+            }
+            return 0;
+        }
         default:
             return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 }
 
-} // namespace
+void MonitorOverlay::SetMouseCaptureEnabled(bool enabled) {
+    if (!hwnd_ || captureMouse_ == enabled) return;
+    captureMouse_ = enabled;
+    LONG_PTR exStyle = GetWindowLongPtrW(hwnd_, GWL_EXSTYLE);
+    if (enabled) {
+        exStyle &= ~WS_EX_TRANSPARENT;
+    } else {
+        exStyle |= WS_EX_TRANSPARENT;
+    }
+    SetWindowLongPtrW(hwnd_, GWL_EXSTYLE, exStyle);
+}
 
 bool GraphicsContext::Initialize() {
     D3D_FEATURE_LEVEL featureLevels[] = {
@@ -125,7 +193,7 @@ Microsoft::WRL::ComPtr<ID2D1Bitmap> GraphicsContext::LoadBitmapFromFile(const st
 bool MonitorOverlay::RegisterWindowClass(HINSTANCE hInstance) {
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = OverlayWndProc;
+    wc.lpfnWndProc = StaticWndProc;
     wc.hInstance = hInstance;
     wc.lpszClassName = kOverlayClassName;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
@@ -165,7 +233,7 @@ MonitorOverlay::MonitorOverlay(GraphicsContext& gfx, HINSTANCE hInstance, HMONIT
     hwnd_ = CreateWindowExW(
         exStyle, kOverlayClassName, L"SnowPals Overlay", WS_POPUP,
         mon.left, mon.top, pixelWidth_, pixelHeight_,
-        nullptr, nullptr, hInstance, nullptr);
+        nullptr, nullptr, hInstance, this);
     if (!hwnd_) return;
 
     DXGI_SWAP_CHAIN_DESC1 scDesc{};

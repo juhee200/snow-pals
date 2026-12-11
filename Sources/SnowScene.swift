@@ -61,6 +61,40 @@ private final class Pal {
     var snowDepth: CGFloat = 0     // 발밑 눈 높이. 칸 사이 단차에 튀지 않게 서서히 따라간다.
 }
 
+/// 바닥 눈굴(개미굴) 그래프의 노드와 통로 간선.
+private struct BurrowNode {
+    let id: Int
+    var pos: CGPoint          // 시뮬레이션 좌표 (좌상단 원점)
+}
+
+private struct BurrowEdge {
+    let from: Int
+    let to: Int
+    var progress: CGFloat     // 0...1 (클릭 굴착 시 0→1 진행, 드래그 시 1)
+}
+
+/// 바닥 눈굴을 파고 지하 통로를 탐험하는 캐릭터.
+private final class BurrowDigger {
+    let layer = CALayer()
+    var kind: PalKind = .penguin
+    var spriteSet: PalSpriteSet?
+    var showingIdle = false
+    var diggingEdgeIndex: Int?
+    var currentNodeId: Int?
+    var targetNodeId: Int?
+    var edgeProgress: CGFloat = 0
+    var pos: CGPoint = .zero
+    var facing: CGFloat = 1
+    var turn: CGFloat = 1
+    var slopeAngle: CGFloat = 0
+    var stride: CGFloat = 0
+    var animClock: TimeInterval = 0
+    var stateTimer: TimeInterval = 0
+    var walking = true
+    var fade: Double = 0
+    var sprayCooldown: TimeInterval = 0
+}
+
 /// 모니터 한 대의 눈·쌓인 눈·캐릭터를 계산하고 CALayer로 그린다.
 final class SnowScene {
     static let floorKey = -1
@@ -79,6 +113,11 @@ final class SnowScene {
     private let flakeHost = CALayer()
     private let floorPileShade = CAShapeLayer()
     private let floorPileLayer = CAShapeLayer()
+    private let burrowContainer = CALayer()     // 바닥 눈 윤곽으로 마스킹되는 눈굴 컨테이너
+    private let burrowClipMask = CAShapeLayer()
+    private let burrowRimLayer = CAShapeLayer()
+    private let burrowInteriorLayer = CAShapeLayer()
+    private let burrowPalHost = CALayer()
     private let sweeperLayer = CALayer()
     private let pileShade = CAShapeLayer()     // 창 지붕 눈 더미 윗선에 비치는 옅은 하늘색 띠
     private let pileLayer = CAShapeLayer()
@@ -115,8 +154,20 @@ final class SnowScene {
     private var pilesDirty = true
     private var lastPileBuild: TimeInterval = -1
 
+    // 바닥 눈굴(개미굴) 상태
+    private var burrowNodes: [BurrowNode] = []
+    private var burrowEdges: [BurrowEdge] = []
+    private var nextBurrowNodeId = 1
+    private var burrowDiggers: [BurrowDigger] = []
+    private var burrowDirty = false
+    private var burrowPressPoint: CGPoint?
+    private var burrowDragging = false
+    private var activeDragNodeId: Int?
+    private var activeDragDigger: BurrowDigger?
+
     var snowing = true
     var intensity: Double = 1
+    var burrowEnabled = true
     var sweeperEnabled = true {
         didSet {
             if !sweeperEnabled && sweeperActive {
@@ -150,6 +201,32 @@ final class SnowScene {
             layer.contentsScale = scale
             outsideHost.addSublayer(layer)
         }
+
+        // 바닥 눈굴: floorPileLayer 윤곽으로 마스킹해 눈 표면 밖으로 삐져나오지 않게 한다.
+        burrowContainer.frame = rootLayer.bounds
+        burrowContainer.contentsScale = scale
+        burrowClipMask.frame = rootLayer.bounds
+        burrowClipMask.fillColor = CGColor(gray: 1, alpha: 1)
+        burrowContainer.mask = burrowClipMask
+
+        for layer in [burrowRimLayer, burrowInteriorLayer] {
+            layer.frame = rootLayer.bounds
+            layer.contentsScale = scale
+            layer.fillColor = nil
+            layer.lineCap = .round
+            layer.lineJoin = .round
+            burrowContainer.addSublayer(layer)
+        }
+        burrowRimLayer.strokeColor = CGColor(red: 0.70, green: 0.83, blue: 0.96, alpha: 0.95)
+        burrowRimLayer.lineWidth = 52
+        burrowInteriorLayer.strokeColor = CGColor(red: 0.16, green: 0.28, blue: 0.45, alpha: 0.68)
+        burrowInteriorLayer.lineWidth = 44
+        outsideHost.addSublayer(burrowContainer)
+
+        burrowPalHost.frame = rootLayer.bounds
+        burrowPalHost.contentsScale = scale
+        outsideHost.addSublayer(burrowPalHost)
+
         sweeperLayer.anchorPoint = CGPoint(x: 0.5, y: 0)
         sweeperLayer.contentsScale = scale
         sweeperLayer.contentsGravity = .resizeAspect
@@ -200,6 +277,7 @@ final class SnowScene {
     func setSpriteSets(_ sets: [PalSpriteSet]) {
         spriteSets = sets
         skinPals()
+        skinBurrowDiggers()
     }
 
     private static func bounds(for image: CGImage) -> CGRect {
@@ -245,6 +323,7 @@ final class SnowScene {
         pilesDirty = true
         sweeperActive = false
         sweeperLayer.isHidden = true
+        clearBurrows()
     }
 
     // MARK: - 창 목록 반영
@@ -543,6 +622,7 @@ final class SnowScene {
         stepShedding(dt)
         stepFlakes(dt)
         stepSweeper(dt)
+        stepBurrowDiggers(dt)
         stepPals(dt)
         // 눈 더미 윤곽은 1초에 10번까지만 다시 만든다.
         if pilesDirty && clock - lastPileBuild >= 0.1 {
@@ -552,8 +632,15 @@ final class SnowScene {
             let floorPath = buildPilePath(for: surfaces.filter { $0.key == Self.floorKey })
             floorPileLayer.path = floorPath
             floorPileShade.path = floorPath
+            burrowClipMask.path = floorPath
             pilesDirty = false
             lastPileBuild = clock
+        }
+        if burrowDirty {
+            let tunnelPath = buildBurrowPath()
+            burrowRimLayer.path = tunnelPath
+            burrowInteriorLayer.path = tunnelPath
+            burrowDirty = false
         }
         CATransaction.commit()
     }
@@ -749,6 +836,7 @@ final class SnowScene {
                     piles[Self.floorKey] = floorPile
                     pilesDirty = true
                     lastPileBuild = -1
+                    pruneBurrowsInClearedSnow()
                 }
             }
         }
@@ -941,5 +1029,503 @@ final class SnowScene {
             }
         }
         return path
+    }
+
+    // MARK: - 바닥 눈굴 (개미굴 클릭·드래그 굴착 & 지하 탐험)
+
+    private func floorHeightAt(_ x: CGFloat) -> CGFloat {
+        guard let floorSurface = surfaces.first(where: { $0.key == Self.floorKey }),
+              let seg = segment(of: floorSurface, containing: x) else { return 0 }
+        return fluffyHeight(floorSurface, seg, at: x)
+    }
+
+    /// 마우스 커서(시뮬레이션 좌표)가 창 바깥의 바닥 눈 더미 안에 있는지 판정한다.
+    func isPointInFloorSnow(_ point: CGPoint) -> Bool {
+        guard burrowEnabled, !suspended else { return false }
+        guard point.x >= 0, point.x <= size.width, point.y >= 0, point.y <= floorY else { return false }
+        if windowRects.contains(where: { $0.contains(point) }) { return false }
+        let h = floorHeightAt(point.x)
+        guard h >= 14 else { return false }
+        return point.y >= floorY - h - 6
+    }
+
+    private func clampedToFloorSnow(_ point: CGPoint) -> CGPoint? {
+        let x = max(6, min(size.width - 6, point.x))
+        let h = floorHeightAt(x)
+        guard h >= 10 else { return nil }
+        let topY = floorY - h + min(14, h * 0.35)
+        let botY = floorY - min(14, h * 0.35)
+        let y = max(topY, min(botY, point.y))
+        return CGPoint(x: x, y: y)
+    }
+
+    func burrowMouseDown(at point: CGPoint) {
+        guard isPointInFloorSnow(point) else {
+            burrowPressPoint = nil
+            burrowDragging = false
+            return
+        }
+        burrowPressPoint = point
+        burrowDragging = false
+        activeDragNodeId = nil
+        activeDragDigger = nil
+    }
+
+    func burrowMouseDragged(at point: CGPoint) {
+        guard burrowEnabled, !suspended, let press = burrowPressPoint else { return }
+        if windowRects.contains(where: { $0.contains(point) }) { return }
+
+        if !burrowDragging {
+            if hypot(point.x - press.x, point.y - press.y) < 7 { return }
+            burrowDragging = true
+            guard let startClamped = clampedToFloorSnow(press) else { return }
+            let anchorId = attachStartNode(for: startClamped)
+            let startNodeId = addBurrowNode(at: startClamped)
+            if hypot(nodePosition(anchorId)!.x - startClamped.x,
+                     nodePosition(anchorId)!.y - startClamped.y) > 2 {
+                burrowEdges.append(BurrowEdge(from: anchorId, to: startNodeId, progress: 1))
+            }
+            activeDragNodeId = startNodeId
+            let digger = acquireDigger(near: startClamped)
+            digger.diggingEdgeIndex = nil
+            digger.currentNodeId = startNodeId
+            digger.targetNodeId = nil
+            digger.pos = startClamped
+            digger.walking = true
+            digger.fade = 1
+            activeDragDigger = digger
+            burrowDirty = true
+        }
+
+        guard let prevId = activeDragNodeId,
+              let prevPos = nodePosition(prevId),
+              let clamped = clampedToFloorSnow(point) else { return }
+        let dist = hypot(clamped.x - prevPos.x, clamped.y - prevPos.y)
+        guard dist >= 14 else { return }
+
+        let newId = addBurrowNode(at: clamped)
+        burrowEdges.append(BurrowEdge(from: prevId, to: newId, progress: 1))
+        activeDragNodeId = newId
+        burrowDirty = true
+
+        if let digger = activeDragDigger {
+            let dx = clamped.x - prevPos.x
+            let dy = clamped.y - prevPos.y
+            if abs(dx) > 1 { digger.facing = dx >= 0 ? 1 : -1 }
+            digger.pos = clamped
+            digger.currentNodeId = newId
+            digger.stride += dist * 0.25
+            digger.slopeAngle = max(-0.38, min(0.38, atan2(dy, max(12, abs(dx))) * digger.facing * 0.6))
+            for _ in 0..<2 {
+                spawnSweepSpray(x: clamped.x, y: clamped.y, facing: -digger.facing)
+            }
+        }
+    }
+
+    func burrowMouseUp(at point: CGPoint) {
+        defer {
+            burrowPressPoint = nil
+            burrowDragging = false
+            activeDragNodeId = nil
+            activeDragDigger = nil
+        }
+        guard burrowEnabled, !suspended else { return }
+        if burrowDragging {
+            if let digger = activeDragDigger {
+                digger.walking = false
+                digger.stateTimer = .random(in: 2.0...4.0)
+            }
+            return
+        }
+        guard let press = burrowPressPoint else { return }
+        let targetRaw = isPointInFloorSnow(point) ? point : press
+        guard let target = clampedToFloorSnow(targetRaw) else { return }
+        startClickDig(to: target)
+    }
+
+    private func startClickDig(to target: CGPoint) {
+        let startId = attachStartNode(for: target)
+        guard let startPos = nodePosition(startId) else { return }
+        let dist = hypot(target.x - startPos.x, target.y - startPos.y)
+        let targetId = addBurrowNode(at: target)
+
+        if dist < 8 {
+            burrowEdges.append(BurrowEdge(from: startId, to: targetId, progress: 1))
+            burrowDirty = true
+            let digger = acquireDigger(near: target)
+            digger.diggingEdgeIndex = nil
+            digger.currentNodeId = targetId
+            digger.targetNodeId = nil
+            digger.pos = target
+            digger.walking = false
+            digger.stateTimer = .random(in: 2.0...4.0)
+            for _ in 0..<4 { spawnSweepSpray(x: target.x, y: target.y, facing: Bool.random() ? 1 : -1) }
+            return
+        }
+
+        let edgeIndex = burrowEdges.count
+        burrowEdges.append(BurrowEdge(from: startId, to: targetId, progress: 0.02))
+        burrowDirty = true
+
+        let digger = acquireDigger(near: startPos)
+        digger.diggingEdgeIndex = edgeIndex
+        digger.currentNodeId = startId
+        digger.targetNodeId = targetId
+        digger.pos = startPos
+        digger.facing = (target.x >= startPos.x) ? 1 : -1
+        digger.turn = digger.facing
+        digger.walking = true
+        digger.fade = max(digger.fade, 0.4)
+    }
+
+    /// 클릭/드래그 목표 지점에 대해 가장 가까운 기존 눈굴 지점 또는 눈 표면 입구에 노드를 연결한다.
+    private func attachStartNode(for target: CGPoint) -> Int {
+        // 1. 가장 가까운 눈 표면 입구 탐색
+        var bestSurfacePt = CGPoint(x: target.x, y: floorY - floorHeightAt(target.x) - 2)
+        var bestSurfaceDist = hypot(bestSurfacePt.x - target.x, bestSurfacePt.y - target.y)
+        let searchRadius: CGFloat = 120
+        var sx = max(6, target.x - searchRadius)
+        let endX = min(size.width - 6, target.x + searchRadius)
+        while sx <= endX {
+            let h = floorHeightAt(sx)
+            if h >= 12 {
+                let candidate = CGPoint(x: sx, y: floorY - h - 2)
+                let d = hypot(candidate.x - target.x, candidate.y - target.y)
+                if d < bestSurfaceDist {
+                    bestSurfaceDist = d
+                    bestSurfacePt = candidate
+                }
+            }
+            sx += 12
+        }
+
+        // 2. 기존 눈굴(완료된 간선) 중 가장 가까운 점 탐색
+        var bestExistingDist = CGFloat.infinity
+        var bestExistingPt: CGPoint?
+        var bestExistingEdgeIdx: Int?
+        var bestExistingT: CGFloat = 0
+
+        for (idx, edge) in burrowEdges.enumerated() where edge.progress >= 0.95 {
+            guard let a = nodePosition(edge.from), let b = nodePosition(edge.to) else { continue }
+            let abx = b.x - a.x, aby = b.y - a.y
+            let lenSq = abx * abx + aby * aby
+            let t: CGFloat = lenSq > 1 ? max(0, min(1, ((target.x - a.x) * abx + (target.y - a.y) * aby) / lenSq)) : 0
+            let proj = CGPoint(x: a.x + abx * t, y: a.y + aby * t)
+            let d = hypot(proj.x - target.x, proj.y - target.y)
+            if d < bestExistingDist {
+                bestExistingDist = d
+                bestExistingPt = proj
+                bestExistingEdgeIdx = idx
+                bestExistingT = t
+            }
+        }
+
+        // 기존 굴이 표면보다 비슷하거나 더 가까우면 개미굴처럼 기존 굴에서 분기한다.
+        if let existingPt = bestExistingPt, let edgeIdx = bestExistingEdgeIdx,
+           bestExistingDist <= bestSurfaceDist * 1.25 {
+            let edge = burrowEdges[edgeIdx]
+            if bestExistingT < 0.08 { return edge.from }
+            if bestExistingT > 0.92 { return edge.to }
+            let splitId = addBurrowNode(at: existingPt)
+            burrowEdges[edgeIdx] = BurrowEdge(from: edge.from, to: splitId, progress: 1)
+            burrowEdges.append(BurrowEdge(from: splitId, to: edge.to, progress: 1))
+            return splitId
+        }
+
+        return addBurrowNode(at: bestSurfacePt)
+    }
+
+    private func addBurrowNode(at pos: CGPoint) -> Int {
+        let id = nextBurrowNodeId
+        nextBurrowNodeId += 1
+        burrowNodes.append(BurrowNode(id: id, pos: pos))
+        return id
+    }
+
+    private func nodePosition(_ id: Int) -> CGPoint? {
+        burrowNodes.first(where: { $0.id == id })?.pos
+    }
+
+    private func neighborNodes(of nodeId: Int) -> [Int] {
+        var result: [Int] = []
+        for edge in burrowEdges where edge.progress >= 0.95 {
+            if edge.from == nodeId { result.append(edge.to) }
+            else if edge.to == nodeId { result.append(edge.from) }
+        }
+        return result
+    }
+
+    private func acquireDigger(near point: CGPoint) -> BurrowDigger {
+        // 쉬거나 탐험 중인 캐릭터 중 가장 가까운 녀석을 우선 투입; 부족하면 최대 3마리까지 추가
+        let idleDiggers = burrowDiggers.filter { $0.diggingEdgeIndex == nil && $0 !== activeDragDigger }
+        if burrowDiggers.count < 3 && (idleDiggers.isEmpty || burrowEdges.count >= burrowDiggers.count * 3) {
+            let digger = BurrowDigger()
+            digger.layer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            digger.layer.contentsScale = scale
+            digger.layer.contentsGravity = .resizeAspect
+            digger.layer.isHidden = true
+            burrowPalHost.addSublayer(digger.layer)
+            burrowDiggers.append(digger)
+            skinBurrowDiggers()
+            return digger
+        }
+        if let nearest = idleDiggers.min(by: {
+            hypot($0.pos.x - point.x, $0.pos.y - point.y) < hypot($1.pos.x - point.x, $1.pos.y - point.y)
+        }) {
+            return nearest
+        }
+        return burrowDiggers[0]
+    }
+
+    private static func burrowBounds(for image: CGImage) -> CGRect {
+        let aspect = CGFloat(image.width) / CGFloat(max(1, image.height))
+        let baseHeight: CGFloat = aspect < 0.75 ? 40 : 35
+        let height = min(baseHeight, 52 / max(0.2, aspect))
+        return CGRect(x: 0, y: 0, width: height * aspect, height: height)
+    }
+
+    private func skinBurrowDiggers() {
+        for (idx, digger) in burrowDiggers.enumerated() {
+            if spriteSets.isEmpty {
+                digger.spriteSet = nil
+                digger.showingIdle = false
+                digger.kind = PalKind(rawValue: idx % PalKind.allCases.count)!
+                digger.layer.bounds = CGRect(x: 0, y: 0, width: Sprites.canvas.width * 0.82, height: Sprites.canvas.height * 0.82)
+            } else {
+                let set = spriteSets[(idx + 2) % spriteSets.count]
+                digger.spriteSet = set
+                digger.showingIdle = false
+                digger.layer.bounds = Self.burrowBounds(for: set.walk)
+                digger.layer.contents = set.walk
+            }
+        }
+    }
+
+    private func clearBurrows() {
+        burrowNodes.removeAll()
+        burrowEdges.removeAll()
+        for d in burrowDiggers { d.layer.removeFromSuperlayer() }
+        burrowDiggers.removeAll()
+        burrowPressPoint = nil
+        burrowDragging = false
+        activeDragNodeId = nil
+        activeDragDigger = nil
+        burrowRimLayer.path = nil
+        burrowInteriorLayer.path = nil
+        burrowDirty = false
+    }
+
+    private func pruneBurrowsInClearedSnow() {
+        guard !burrowEdges.isEmpty else { return }
+        var keptEdges: [BurrowEdge] = []
+        var changed = false
+        for edge in burrowEdges {
+            guard let a = nodePosition(edge.from), let b = nodePosition(edge.to) else {
+                changed = true
+                continue
+            }
+            let midX = (a.x + b.x) * 0.5
+            let keep = floorHeightAt(a.x) >= 6 || floorHeightAt(b.x) >= 6 || floorHeightAt(midX) >= 6
+            if keep {
+                keptEdges.append(edge)
+            } else {
+                changed = true
+            }
+        }
+        guard changed else { return }
+        burrowEdges = keptEdges
+        let usedIds = Set(burrowEdges.flatMap { [$0.from, $0.to] })
+        burrowNodes.removeAll { !usedIds.contains($0.id) }
+        burrowDirty = true
+        if burrowEdges.isEmpty {
+            for d in burrowDiggers { d.layer.removeFromSuperlayer() }
+            burrowDiggers.removeAll()
+        } else {
+            for d in burrowDiggers {
+                d.diggingEdgeIndex = nil
+                if let cur = d.currentNodeId, !usedIds.contains(cur), let first = burrowNodes.first {
+                    d.currentNodeId = first.id
+                    d.targetNodeId = nil
+                    d.pos = first.pos
+                }
+            }
+        }
+    }
+
+    private func buildBurrowPath() -> CGPath {
+        let path = CGMutablePath()
+        for edge in burrowEdges where edge.progress > 0.005 {
+            guard let a = nodePosition(edge.from), let b = nodePosition(edge.to) else { continue }
+            let endX = a.x + (b.x - a.x) * edge.progress
+            let endY = a.y + (b.y - a.y) * edge.progress
+            path.move(to: CGPoint(x: a.x, y: size.height - a.y))
+            path.addLine(to: CGPoint(x: endX, y: size.height - endY))
+        }
+        return path
+    }
+
+    private func stepBurrowDiggers(_ dt: TimeInterval) {
+        guard !burrowDiggers.isEmpty else { return }
+        let digSpeed: CGFloat = 125
+        let wanderSpeed: CGFloat = 30
+
+        for digger in burrowDiggers {
+            digger.animClock += dt
+            digger.sprayCooldown = max(0, digger.sprayCooldown - dt)
+            digger.fade = min(1, digger.fade + dt / 0.25)
+
+            if digger === activeDragDigger && burrowDragging {
+                // 드래그 중에는 커서 위치를 따라가며 통통 뛴다.
+                digger.turn += (digger.facing - digger.turn) * CGFloat(min(1, 14 * dt))
+                let hop = 2.4 * abs(sin(digger.stride))
+                digger.layer.isHidden = false
+                digger.layer.opacity = Float(digger.fade)
+                digger.layer.position = CGPoint(x: digger.pos.x, y: size.height - digger.pos.y + hop)
+                var tf = CATransform3DMakeScale(digger.turn, 1, 1)
+                tf = CATransform3DRotate(tf, digger.slopeAngle, 0, 0, 1)
+                digger.layer.transform = tf
+                updateDiggerSprite(digger, isIdling: false, step: sin(digger.stride))
+                continue
+            }
+
+            if let edgeIdx = digger.diggingEdgeIndex, burrowEdges.indices.contains(edgeIdx) {
+                var edge = burrowEdges[edgeIdx]
+                guard let a = nodePosition(edge.from), let b = nodePosition(edge.to) else {
+                    digger.diggingEdgeIndex = nil
+                    continue
+                }
+                let dx = b.x - a.x, dy = b.y - a.y
+                let length = max(1, hypot(dx, dy))
+                edge.progress = min(1, edge.progress + (digSpeed * CGFloat(dt)) / length)
+                burrowEdges[edgeIdx] = edge
+                burrowDirty = true
+
+                let curPos = CGPoint(x: a.x + dx * edge.progress, y: a.y + dy * edge.progress)
+                digger.pos = curPos
+                if abs(dx) > 1 { digger.facing = dx >= 0 ? 1 : -1 }
+                digger.turn += (digger.facing - digger.turn) * CGFloat(min(1, 14 * dt))
+                digger.stride += digSpeed * CGFloat(dt) * 0.24
+                digger.slopeAngle = max(-0.42, min(0.42, atan2(dy, max(12, abs(dx))) * digger.facing * 0.65))
+
+                if digger.sprayCooldown <= 0 {
+                    digger.sprayCooldown = 0.055
+                    spawnSweepSpray(x: curPos.x, y: curPos.y, facing: -digger.facing)
+                }
+
+                let wiggle = CGFloat(sin(digger.animClock * 18))
+                let hop = 2.6 * abs(wiggle)
+                let stretch = 1 + 0.05 * abs(wiggle)
+                digger.layer.isHidden = false
+                digger.layer.opacity = Float(digger.fade)
+                digger.layer.position = CGPoint(x: curPos.x, y: size.height - curPos.y + hop)
+                var tf = CATransform3DMakeScale(digger.turn * (2 - stretch), stretch, 1)
+                tf = CATransform3DRotate(tf, digger.slopeAngle + 0.11 * wiggle, 0, 0, 1)
+                digger.layer.transform = tf
+                updateDiggerSprite(digger, isIdling: false, step: wiggle)
+
+                if edge.progress >= 1 {
+                    digger.diggingEdgeIndex = nil
+                    digger.currentNodeId = edge.to
+                    digger.targetNodeId = nil
+                    digger.walking = false
+                    digger.stateTimer = .random(in: 2.2...4.5)
+                    digger.slopeAngle = 0
+                }
+                continue
+            }
+
+            // 굴착 완료 후: 파 놓은 개미굴 안에서 쉬고 돌아다니기
+            guard let curId = digger.currentNodeId, let curNodePos = nodePosition(curId) else {
+                digger.layer.isHidden = true
+                continue
+            }
+
+            if !digger.walking {
+                digger.stateTimer -= dt
+                digger.slopeAngle += (0 - digger.slopeAngle) * CGFloat(min(1, 8 * dt))
+                if digger.stateTimer <= 0 {
+                    let neighbors = neighborNodes(of: curId)
+                    if let next = neighbors.randomElement() {
+                        digger.targetNodeId = next
+                        digger.edgeProgress = 0
+                        digger.walking = true
+                    } else {
+                        digger.stateTimer = .random(in: 2.0...4.0)
+                    }
+                }
+                let dance = digger.spriteSet?.idle != nil ? CGFloat(sin(digger.animClock * 6.0)) : 0
+                let hop = 1.3 * abs(dance)
+                let breath = 0.025 * CGFloat(sin(digger.animClock * 2.4))
+                let stretch = 1 + breath + 0.025 * abs(dance)
+                digger.layer.isHidden = false
+                digger.layer.opacity = Float(digger.fade)
+                digger.layer.position = CGPoint(x: digger.pos.x, y: size.height - digger.pos.y + hop)
+                var tf = CATransform3DMakeScale(digger.turn * (2 - stretch), stretch, 1)
+                tf = CATransform3DRotate(tf, 0.05 * dance, 0, 0, 1)
+                digger.layer.transform = tf
+                updateDiggerSprite(digger, isIdling: true, step: 0)
+            } else {
+                guard let targetId = digger.targetNodeId, let targetPos = nodePosition(targetId) else {
+                    digger.walking = false
+                    digger.stateTimer = .random(in: 1.5...3.5)
+                    continue
+                }
+                let dx = targetPos.x - curNodePos.x
+                let dy = targetPos.y - curNodePos.y
+                let length = max(1, hypot(dx, dy))
+                digger.edgeProgress += (wanderSpeed * CGFloat(dt)) / length
+                if abs(dx) > 1 { digger.facing = dx >= 0 ? 1 : -1 }
+                digger.turn += (digger.facing - digger.turn) * CGFloat(min(1, 10 * dt))
+                digger.stride += wanderSpeed * CGFloat(dt) * 0.3
+                let desiredSlope = max(-0.32, min(0.32, atan2(dy, max(12, abs(dx))) * digger.facing * 0.55))
+                digger.slopeAngle += (desiredSlope - digger.slopeAngle) * CGFloat(min(1, 8 * dt))
+
+                if digger.edgeProgress >= 1 {
+                    let prevId = curId
+                    digger.currentNodeId = targetId
+                    digger.pos = targetPos
+                    digger.edgeProgress = 0
+                    // 45% 확률로 잠깐 쉬고, 아니면 다음 연결 통로로 계속 탐험!
+                    let neighbors = neighborNodes(of: targetId)
+                    let forwardChoices = neighbors.filter { $0 != prevId }
+                    if Double.random(in: 0...1) < 0.45 || neighbors.isEmpty {
+                        digger.walking = false
+                        digger.targetNodeId = nil
+                        digger.stateTimer = .random(in: 2.0...4.8)
+                    } else {
+                        digger.targetNodeId = (forwardChoices.isEmpty ? neighbors : forwardChoices).randomElement()
+                    }
+                } else {
+                    digger.pos = CGPoint(x: curNodePos.x + dx * digger.edgeProgress,
+                                         y: curNodePos.y + dy * digger.edgeProgress)
+                }
+
+                let step = sin(digger.stride)
+                let hop = 2.0 * abs(step)
+                let stretch = 1 + 0.03 * abs(step)
+                digger.layer.isHidden = false
+                digger.layer.opacity = Float(digger.fade)
+                digger.layer.position = CGPoint(x: digger.pos.x, y: size.height - digger.pos.y + hop)
+                var tf = CATransform3DMakeScale(digger.turn * (2 - stretch), stretch, 1)
+                tf = CATransform3DRotate(tf, digger.slopeAngle + 0.06 * step, 0, 0, 1)
+                digger.layer.transform = tf
+                updateDiggerSprite(digger, isIdling: false, step: step)
+            }
+        }
+    }
+
+    private func updateDiggerSprite(_ digger: BurrowDigger, isIdling: Bool, step: CGFloat) {
+        if let set = digger.spriteSet {
+            let wantIdle = isIdling && set.idle != nil
+            if wantIdle != digger.showingIdle {
+                digger.showingIdle = wantIdle
+                let image = wantIdle ? (set.idle ?? set.walk) : set.walk
+                digger.layer.bounds = Self.burrowBounds(for: image)
+                digger.layer.contents = image
+            }
+        } else {
+            let pose: PalPose = isIdling ? .stand : (step > 0 ? .walkA : .walkB)
+            digger.layer.contents = palImages[digger.kind]?[pose]
+        }
     }
 }

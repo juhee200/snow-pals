@@ -84,6 +84,38 @@ struct Pal {
     float snowDepth = 0;
 };
 
+struct BurrowNode {
+    int id = 0;
+    float x = 0;
+    float y = 0;
+};
+
+struct BurrowEdge {
+    int from = 0;
+    int to = 0;
+    float progress = 0;
+};
+
+struct BurrowDigger {
+    ClassicPalKind kind = ClassicPalKind::Penguin;
+    int spriteIndex = -1;
+    int diggingEdgeIndex = -1;
+    int currentNodeId = -1;
+    int targetNodeId = -1;
+    float edgeProgress = 0;
+    float x = 0;
+    float y = 0;
+    float facing = 1;
+    float turn = 1;
+    float slopeAngle = 0;
+    float stride = 0;
+    double animClock = 0;
+    double stateTimer = 0;
+    bool walking = true;
+    float fade = 0;
+    double sprayCooldown = 0;
+};
+
 struct RectF {
     float x = 0;
     float y = 0;
@@ -118,6 +150,12 @@ public:
         sweeperEnabled_ = enabled;
         if (!sweeperEnabled_) sweeperActive_ = false;
     }
+    void SetBurrowEnabled(bool enabled) { burrowEnabled_ = enabled; }
+
+    bool IsPointInFloorSnow(float x, float y) const;
+    void BurrowMouseDown(float x, float y);
+    void BurrowMouseDragged(float x, float y);
+    void BurrowMouseUp(float x, float y);
 
     void UpdateWindows(const std::vector<TrackedWindow>& windows);
     void Step(double dt);
@@ -134,6 +172,7 @@ private:
     void StepShedding(double dt);
     void StepFlakes(double dt);
     void StepSweeper(double dt);
+    void StepBurrowDiggers(double dt);
     void StepPals(double dt);
 
     static std::vector<Segment> SubtractSegment(float cutLo, float cutHi, const std::vector<Segment>& segs);
@@ -158,6 +197,19 @@ private:
     void PlacePal(Pal& pal);
     void AssignPalSkins();
 
+    float FloorHeightAt(float x) const;
+    bool ClampedToFloorSnow(float x, float y, float& outX, float& outY) const;
+    int AddBurrowNode(float x, float y);
+    const BurrowNode* FindBurrowNode(int id) const;
+    std::vector<int> NeighborNodes(int nodeId) const;
+    int AttachStartNode(float targetX, float targetY);
+    void StartClickDig(float targetX, float targetY);
+    int AcquireDigger(float nearX, float nearY);
+    void AssignDiggerSkins();
+    void ClearBurrows();
+    void PruneBurrowsInClearedSnow();
+    Microsoft::WRL::ComPtr<ID2D1PathGeometry> BuildBurrowGeometry(ID2D1Factory1* factory) const;
+
     void RebuildGeometries(ID2D1Factory1* factory);
     Microsoft::WRL::ComPtr<ID2D1PathGeometry> BuildPileGeometry(ID2D1Factory1* factory, bool floorOnly) const;
     Microsoft::WRL::ComPtr<ID2D1PathGeometry> BuildOutsideMaskGeometry(ID2D1Factory1* factory) const;
@@ -181,12 +233,14 @@ private:
     bool snowing_ = true;
     double intensity_ = 1.0;
     bool sweeperEnabled_ = true;
+    bool burrowEnabled_ = true;
     bool suspended_ = false;
 
     double clock_ = 0.0;
     double spawnDebt_ = 0.0;
     bool pilesDirty_ = true;
     bool maskDirty_ = true;
+    bool burrowDirty_ = false;
     double lastPileBuild_ = -1.0;
 
     std::vector<Surface> surfaces_;
@@ -202,9 +256,22 @@ private:
     float sweeperFacing_ = 1;
     double sweeperClock_ = 0;
 
+    std::vector<BurrowNode> burrowNodes_;
+    std::vector<BurrowEdge> burrowEdges_;
+    std::vector<BurrowDigger> burrowDiggers_;
+    int nextBurrowNodeId_ = 1;
+    bool hasBurrowPress_ = false;
+    float burrowPressX_ = 0;
+    float burrowPressY_ = 0;
+    bool burrowDragging_ = false;
+    int activeDragNodeId_ = -1;
+    int activeDragDiggerIndex_ = -1;
+
     Microsoft::WRL::ComPtr<ID2D1PathGeometry> windowPileGeom_;
     Microsoft::WRL::ComPtr<ID2D1PathGeometry> floorPileGeom_;
     Microsoft::WRL::ComPtr<ID2D1PathGeometry> outsideMaskGeom_;
+    Microsoft::WRL::ComPtr<ID2D1PathGeometry> burrowGeom_;
+    Microsoft::WRL::ComPtr<ID2D1StrokeStyle> burrowStrokeStyle_;
 
     std::mt19937 rng_;
 };

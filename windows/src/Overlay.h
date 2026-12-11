@@ -44,11 +44,17 @@ public:
     float OriginX() const { return originX_; }
     float OriginY() const { return originY_; }
 
+    bool IsMouseDown() const { return mouseDown_; }
+    void SetMouseCaptureEnabled(bool enabled);
+
     void RenderAndPresent();
 
     static bool RegisterWindowClass(HINSTANCE hInstance);
 
 private:
+    static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+    LRESULT HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
     GraphicsContext& gfx_;
     HWND hwnd_ = nullptr;
     float originX_ = 0;
@@ -56,6 +62,8 @@ private:
     int pixelWidth_ = 0;
     int pixelHeight_ = 0;
     bool valid_ = false;
+    bool captureMouse_ = false;
+    bool mouseDown_ = false;
 
     Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain_;
     Microsoft::WRL::ComPtr<ID2D1DeviceContext> d2dDc_;
