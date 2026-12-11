@@ -246,37 +246,95 @@
       word-break: keep-all;
     }
 
+    /* Hero 10-Second Zero-Warning Quick Install Card */
+    .hero-quick-install {
+      max-width: 720px;
+      margin: 0 auto 16px;
+      text-align: left;
+      background: linear-gradient(135deg, #F0F8FF 0%, #EBF5FF 100%);
+      border: 2px solid var(--accent);
+      border-radius: var(--radius-card);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .hero-quick-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .hero-quick-title {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hero-quick-title h2 {
+      font-family: var(--font-display);
+      font-size: 1.08rem;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .os-pill-mini {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+    }
+
+    .os-pill-mini .os-tab {
+      font-size: 0.82rem;
+      padding: 5px 14px;
+    }
+
+    .hero-quick-hint {
+      font-size: 0.89rem;
+      color: var(--text-soft);
+      margin-bottom: 12px;
+      word-break: keep-all;
+    }
+
+    .hero-quick-pane { display: none; }
+    .hero-quick-pane.active { display: block; }
+
     .cta-group {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: 10px;
+      margin-bottom: 12px;
     }
 
     .btn-primary {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      padding: 16px 34px;
+      gap: 8px;
+      padding: 12px 24px;
       border-radius: var(--radius-pill);
       background: linear-gradient(135deg, #89CFF0 0%, #5EB5F7 100%);
       color: #FFFFFF;
       font-family: var(--font-display);
-      font-size: 1.06rem;
+      font-size: 0.96rem;
       font-weight: 600;
       letter-spacing: 0.01em;
       text-decoration: none;
-      box-shadow: 0 10px 26px rgba(94, 181, 247, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+      box-shadow: 0 8px 20px rgba(94, 181, 247, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.45);
       transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background 0.2s ease;
     }
 
     .btn-primary:hover {
-      transform: translateY(-3px) scale(1.015);
+      transform: translateY(-2px) scale(1.015);
       background: linear-gradient(135deg, #6EC3F5 0%, #48A6F2 100%);
-      box-shadow: 0 14px 32px rgba(94, 181, 247, 0.48), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+      box-shadow: 0 12px 26px rgba(94, 181, 247, 0.44), inset 0 2px 0 rgba(255, 255, 255, 0.5);
     }
 
     .btn-primary:active { transform: translateY(0) scale(0.99); }
@@ -286,12 +344,12 @@
       align-items: center;
       justify-content: center;
       gap: 7px;
-      padding: 15px 26px;
+      padding: 11px 22px;
       border-radius: var(--radius-pill);
       background: var(--surface);
       border: 1.5px solid var(--accent);
       color: var(--text);
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       font-weight: 700;
       text-decoration: none;
       box-shadow: var(--shadow-soft);
@@ -912,30 +970,64 @@
     <header class="hero">
       <div class="badge">
         <span class="badge-sparkle">✦</span>
-        <span id="version-badge">macOS &amp; Windows · v1.6.2</span>
+        <span id="version-badge">macOS &amp; Windows · v1.6.3</span>
       </div>
       <h1 data-i18n="heroTitle">Falling Snow &amp; <span class="hero-highlight">Walking Pals</span><br />on Your Desktop Windows</h1>
       <p class="subtitle" data-i18n="heroDesc">
         Snow gently piles up on your open windows while adorable friends stroll across the rooftops. Lightweight, click-through, and requires no permissions.
       </p>
 
+      <!-- Zero-Warning 10-Second One-Line Install right above the fold -->
+      <div class="hero-quick-install">
+        <div class="hero-quick-top">
+          <div class="hero-quick-title">
+            <span class="quick-badge" data-i18n="quickBadge">✦ NO SECURITY POPUP</span>
+            <h2 data-i18n="installHeading">Install in 10 Seconds</h2>
+          </div>
+          <div class="os-pill-mini" role="tablist" aria-label="Operating System">
+            <button class="os-tab active" data-os="mac" type="button" role="tab">macOS</button>
+            <button class="os-tab" data-os="win" type="button" role="tab">Windows</button>
+          </div>
+        </div>
+
+        <div class="hero-quick-pane active" id="hero-quick-mac">
+          <p class="hero-quick-hint" data-i18n="macQuickHint">
+            Press <strong>⌘ + Space</strong>, open <strong>Terminal</strong>, paste the line below and press Enter — it downloads, installs to Applications, and launches immediately.
+          </p>
+          <div class="code-row">
+            <code id="mac-oneline-cmd">curl -fsSL https://juhee200.github.io/snow-pals/install.sh | sh</code>
+            <button class="copy-btn" type="button" onclick="copyText('mac-oneline-cmd', this)" data-i18n="copy">Copy</button>
+          </div>
+        </div>
+
+        <div class="hero-quick-pane" id="hero-quick-win">
+          <p class="hero-quick-hint" data-i18n="winQuickHint">
+            Open the Start Menu, run <strong>PowerShell</strong>, paste the line below and press Enter — it installs SnowPals, adds a Start Menu shortcut, and launches immediately.
+          </p>
+          <div class="code-row">
+            <code id="win-oneline-cmd">irm https://juhee200.github.io/snow-pals/install.ps1 | iex</code>
+            <button class="copy-btn" type="button" onclick="copyText('win-oneline-cmd', this)" data-i18n="copy">Copy</button>
+          </div>
+        </div>
+      </div>
+
       <div class="cta-group" id="cta-group">
-        <a id="download-mac-btn" class="btn-primary" href="https://github.com/juhee200/snow-pals/releases/download/v1.6.2/SnowPals-1.6.2.dmg">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <a id="download-mac-btn" class="btn-primary" href="https://github.com/juhee200/snow-pals/releases/download/v1.6.3/SnowPals-1.6.3.dmg">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 3a1.5 1.5 0 0 1 1.5 1.5v7.88l2.44-2.44a1.5 1.5 0 1 1 2.12 2.12l-5 5a1.5 1.5 0 0 1-2.12 0l-5-5a1.5 1.5 0 1 1 2.12-2.12l2.44 2.44V4.5A1.5 1.5 0 0 1 12 3Zm-7 14.5a1.5 1.5 0 0 1 1.5 1.5v.5h11V19a1.5 1.5 0 0 1 3 0v1a2.5 2.5 0 0 1-2.5 2.5h-12A2.5 2.5 0 0 1 3.5 20v-1A1.5 1.5 0 0 1 5 17.5Z"/>
           </svg>
-          <span id="download-mac-label">Download for macOS (.dmg) · v1.6.2</span>
+          <span id="download-mac-label">Download for macOS (.dmg) · v1.6.3</span>
         </a>
-        <a id="download-win-btn" class="btn-secondary" href="https://github.com/juhee200/snow-pals/releases/download/v1.6.2/SnowPals-1.6.2-win64.exe">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <a id="download-win-btn" class="btn-secondary" href="https://github.com/juhee200/snow-pals/releases/download/v1.6.3/SnowPals-1.6.3-win64.exe">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M3 5.5 10.5 4.4v7.1H3V5.5Zm8.5-1.25L21 3v8.5h-9.5V4.25ZM3 12.5h7.5v7.1L3 18.5v-6Zm8.5 0H21V21l-9.5-1.25V12.5Z"/>
           </svg>
-          <span id="download-win-label">Download for Windows (.exe) · v1.6.2</span>
+          <span id="download-win-label">Download for Windows (.exe) · v1.6.3</span>
         </a>
       </div>
 
       <p class="meta-note" id="meta-note" data-i18n="metaNote">
-        macOS 13+ (Apple Silicon &amp; Intel) · Windows 10/11 (x64, ~2.8 MB) · Free · No Terminal or Xcode required
+        macOS 13+ (Apple Silicon &amp; Intel) · Windows 10/11 (x64, ~2.9 MB) · Free · No Xcode or Homebrew required
       </p>
 
       <div class="hero-shot">
@@ -943,12 +1035,12 @@
       </div>
     </header>
 
-    <!-- Easy Installation Guide -->
+    <!-- Manual DMG / EXE Installation Guide -->
     <section id="install">
       <div class="section-head">
-        <span class="section-kicker">✦ EASY SETUP</span>
-        <h2 data-i18n="installHeading">Install in 30 Seconds</h2>
-        <p data-i18n="installSub">No coding tools or Terminal needed — choose your OS below.</p>
+        <span class="section-kicker">✦ DIRECT DOWNLOAD GUIDE</span>
+        <h2 data-i18n="manualHeading">Manual File Install (DMG / EXE)</h2>
+        <p data-i18n="manualSub">Prefer downloading the file directly instead of pasting a command? Follow these steps.</p>
       </div>
 
       <div class="os-tabs">
@@ -960,22 +1052,6 @@
 
       <!-- macOS Panel -->
       <div class="os-panel active" id="panel-mac">
-        <div class="quick-install-card">
-          <div class="quick-install-head">
-            <span class="quick-badge" data-i18n="quickBadge">✦ NO SECURITY POPUP</span>
-            <h3 data-i18n="macQuickTitle">10-Second Install (No Xcode or Homebrew Needed)</h3>
-          </div>
-          <p class="quick-install-hint" data-i18n="macQuickHint">
-            Press <strong>⌘ + Space</strong>, type <strong>Terminal</strong>, paste the line below and press Enter — it downloads, installs, and launches SnowPals with zero security popups.
-          </p>
-          <div class="code-row">
-            <code id="mac-oneline-cmd">curl -fsSL https://juhee200.github.io/snow-pals/install.sh | sh</code>
-            <button class="copy-btn" type="button" onclick="copyText('mac-oneline-cmd', this)" data-i18n="copy">Copy</button>
-          </div>
-        </div>
-
-        <div class="manual-divider" data-i18n="orManualDmg">Or install manually with DMG</div>
-
         <div class="steps-grid">
           <div class="step-card">
             <div class="step-num">1</div>
@@ -1030,22 +1106,6 @@
 
       <!-- Windows Panel -->
       <div class="os-panel" id="panel-win">
-        <div class="quick-install-card">
-          <div class="quick-install-head">
-            <span class="quick-badge" data-i18n="quickBadge">✦ NO SECURITY POPUP</span>
-            <h3 data-i18n="winQuickTitle">10-Second Install (No SmartScreen Popup)</h3>
-          </div>
-          <p class="quick-install-hint" data-i18n="winQuickHint">
-            Open the Start Menu, search <strong>PowerShell</strong>, paste the line below and press Enter — it installs SnowPals, adds a Start Menu shortcut, and launches automatically.
-          </p>
-          <div class="code-row">
-            <code id="win-oneline-cmd">irm https://juhee200.github.io/snow-pals/install.ps1 | iex</code>
-            <button class="copy-btn" type="button" onclick="copyText('win-oneline-cmd', this)" data-i18n="copy">Copy</button>
-          </div>
-        </div>
-
-        <div class="manual-divider" data-i18n="orManualExe">Or download and run EXE directly</div>
-
         <div class="steps-grid">
           <div class="step-card">
             <div class="step-num">1</div>
@@ -1216,14 +1276,11 @@
         downloadWinBtn: "Download for Windows (.exe)",
         metaNote: "macOS 13+ (Apple Silicon & Intel) · Windows 10/11 (x64, ~2.8 MB) · Free · No coding tools required",
         installHeading: "Install in 10 Seconds",
-        installSub: "Pick macOS or Windows — one copy-paste installs and launches with zero security popups.",
+        manualHeading: "Direct File Install (DMG / EXE)",
+        manualSub: "Prefer downloading the file directly instead of pasting a command? Follow these steps.",
         quickBadge: "✦ NO SECURITY POPUP",
-        macQuickTitle: "10-Second Install (No Xcode or Homebrew Needed)",
         macQuickHint: "Press <strong>⌘ + Space</strong>, open <strong>Terminal</strong>, paste the line below and press Enter — it downloads, installs to Applications, and launches immediately.",
-        orManualDmg: "Or install manually with DMG",
-        winQuickTitle: "10-Second Install (No SmartScreen Popup)",
         winQuickHint: "Open the Start Menu, run <strong>PowerShell</strong>, paste the line below and press Enter — it installs SnowPals, adds a Start Menu shortcut, and launches immediately.",
-        orManualExe: "Or download and run EXE directly",
         step1Title: "Download & Open DMG",
         step1Desc: "Click the macOS Download button above to save <strong>SnowPals.dmg</strong>, then double-click it to open.",
         step2Title: "Drag to Applications",
@@ -1277,14 +1334,11 @@
         downloadWinBtn: "Windows용 다운로드 (.exe)",
         metaNote: "macOS 13+ (Apple Silicon & Intel) · Windows 10/11 (x64, ~2.8 MB) · 무료 · 설치 프로그램/개발도구 불필요",
         installHeading: "보안 경고 없이 10초 설치",
-        installSub: "복사해서 붙여넣기 한 번이면 보안 설정 없이 바로 설치되고 실행됩니다.",
+        manualHeading: "파일로 직접 설치하기 (DMG / EXE)",
+        manualSub: "명령어 대신 위 버튼으로 파일을 직접 내려받아 설치할 때의 방법입니다.",
         quickBadge: "✦ 보안 경고 없음 · 추천",
-        macQuickTitle: "보안 경고 없이 10초 설치 (Xcode · Homebrew 불필요)",
         macQuickHint: "<strong>⌘ + Space</strong>로 <strong>터미널(Terminal)</strong>을 열고 아래 한 줄을 붙여넣어 엔터를 누르면 다운로드·설치·실행까지 한 번에 끝납니다.",
-        orManualDmg: "또는 DMG 파일로 직접 설치하기",
-        winQuickTitle: "보안 경고 없이 10초 설치 (SmartScreen 경고 없음)",
         winQuickHint: "시작 메뉴에서 <strong>PowerShell</strong>을 검색해 열고 아래 한 줄을 붙여넣어 엔터를 누르면 시작 메뉴 등록과 실행까지 자동으로 끝납니다.",
-        orManualExe: "또는 EXE 파일로 직접 실행하기",
         step1Title: "DMG 내려받아 열기",
         step1Desc: "위 macOS 다운로드 버튼을 눌러 <strong>SnowPals.dmg</strong>를 받은 뒤 더블클릭해서 엽니다.",
         step2Title: "응용 프로그램으로 드래그",
@@ -1335,12 +1389,14 @@
 
     const isWindowsVisitor = /Win/i.test(navigator.userAgent || navigator.platform || "");
     let currentLang = (navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en";
-    let latestVersion = "v1.6.2";
+    let latestVersion = "v1.6.3";
 
     function applyOS(os) {
       document.querySelectorAll(".os-tab").forEach(tab => {
         tab.classList.toggle("active", tab.dataset.os === os);
       });
+      document.getElementById("hero-quick-mac").classList.toggle("active", os === "mac");
+      document.getElementById("hero-quick-win").classList.toggle("active", os === "win");
       document.getElementById("panel-mac").classList.toggle("active", os === "mac");
       document.getElementById("panel-win").classList.toggle("active", os === "win");
 
