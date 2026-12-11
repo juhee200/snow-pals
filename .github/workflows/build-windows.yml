@@ -1,0 +1,67 @@
+name: Build Windows Executable
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing GitHub Release tag (e.g. v1.6.2) to upload the .exe asset to"
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC Developer Shell
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Determine version
+        id: ver
+        shell: powershell
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+          } elseif ("${{ inputs.release_tag }}" -ne "") {
+            $tag = "${{ inputs.release_tag }}"
+          } else {
+            $plist = Get-Content "Info.plist" -Raw
+            if ($plist -match "<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>") {
+              $tag = "v$($Matches[1])"
+            } else {
+              $tag = "v1.6.2"
+            }
+          }
+          $version = $tag.TrimStart("v")
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build SnowPals Windows x64 (.exe)
+        shell: powershell
+        run: .\windows\build.ps1 -Version "${{ steps.ver.outputs.version }}"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnowPals-win64
+          path: build/windows/SnowPals-*-win64.exe
+
+      - name: Attach .exe to GitHub Release
+        if: github.ref_type == 'tag' || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: powershell
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $exe = "build/windows/SnowPals-${{ steps.ver.outputs.version }}-win64.exe"
+          gh release upload "$tag" "$exe" --clobber
