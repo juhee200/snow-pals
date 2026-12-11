@@ -81,6 +81,22 @@ SnowPals ships with two bundled fan-art themes (**Chiikawa** and **Twinkle Twink
 
 ## Install
 
+### One-Line Install (No Security Popup, No Xcode / Homebrew Needed)
+
+**macOS**
+
+```bash
+curl -fsSL https://juhee200.github.io/snow-pals/install.sh | sh
+```
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://juhee200.github.io/snow-pals/install.ps1 | iex
+```
+
+Both scripts fetch the latest GitHub Release directly, install SnowPals cleanly without browser quarantine / Mark-of-the-Web flags, and launch it immediately.
+
 ### Windows (Standalone `.exe`)
 
 1. Download `SnowPals-<version>-win64.exe` (~2.8 MB, Direct2D + DirectComposition GPU 60 fps, no runtime required) from the [Download Page](https://juhee200.github.io/snow-pals/) or [GitHub Releases](https://github.com/juhee200/snow-pals/releases/latest).

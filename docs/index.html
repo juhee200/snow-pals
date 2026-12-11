@@ -402,6 +402,70 @@
     .os-panel { display: none; }
     .os-panel.active { display: block; }
 
+    /* Highlighted 10-second zero-warning one-line install card */
+    .quick-install-card {
+      background: linear-gradient(135deg, #F0F8FF 0%, #EBF5FF 100%);
+      border: 2px solid var(--accent);
+      border-radius: var(--radius-card);
+      padding: 24px 26px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .quick-install-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .quick-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: linear-gradient(135deg, #89CFF0 0%, #5EB5F7 100%);
+      color: #FFFFFF;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      box-shadow: 0 3px 10px rgba(94, 181, 247, 0.32);
+    }
+
+    .quick-install-card h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      color: var(--text);
+    }
+
+    .quick-install-hint {
+      font-size: 0.91rem;
+      color: var(--text-soft);
+      margin-bottom: 14px;
+      word-break: keep-all;
+    }
+
+    .manual-divider {
+      text-align: center;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 22px 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .manual-divider::before,
+    .manual-divider::after {
+      content: "";
+      flex: 1;
+      height: 1.5px;
+      background: var(--border);
+      border-radius: 999px;
+    }
+
     /* Install Steps */
     .steps-grid {
       display: grid;
@@ -896,6 +960,22 @@
 
       <!-- macOS Panel -->
       <div class="os-panel active" id="panel-mac">
+        <div class="quick-install-card">
+          <div class="quick-install-head">
+            <span class="quick-badge" data-i18n="quickBadge">✦ NO SECURITY POPUP</span>
+            <h3 data-i18n="macQuickTitle">10-Second Install (No Xcode or Homebrew Needed)</h3>
+          </div>
+          <p class="quick-install-hint" data-i18n="macQuickHint">
+            Press <strong>⌘ + Space</strong>, type <strong>Terminal</strong>, paste the line below and press Enter — it downloads, installs, and launches SnowPals with zero security popups.
+          </p>
+          <div class="code-row">
+            <code id="mac-oneline-cmd">curl -fsSL https://juhee200.github.io/snow-pals/install.sh | sh</code>
+            <button class="copy-btn" type="button" onclick="copyText('mac-oneline-cmd', this)" data-i18n="copy">Copy</button>
+          </div>
+        </div>
+
+        <div class="manual-divider" data-i18n="orManualDmg">Or install manually with DMG</div>
+
         <div class="steps-grid">
           <div class="step-card">
             <div class="step-num">1</div>
@@ -950,6 +1030,22 @@
 
       <!-- Windows Panel -->
       <div class="os-panel" id="panel-win">
+        <div class="quick-install-card">
+          <div class="quick-install-head">
+            <span class="quick-badge" data-i18n="quickBadge">✦ NO SECURITY POPUP</span>
+            <h3 data-i18n="winQuickTitle">10-Second Install (No SmartScreen Popup)</h3>
+          </div>
+          <p class="quick-install-hint" data-i18n="winQuickHint">
+            Open the Start Menu, search <strong>PowerShell</strong>, paste the line below and press Enter — it installs SnowPals, adds a Start Menu shortcut, and launches automatically.
+          </p>
+          <div class="code-row">
+            <code id="win-oneline-cmd">irm https://juhee200.github.io/snow-pals/install.ps1 | iex</code>
+            <button class="copy-btn" type="button" onclick="copyText('win-oneline-cmd', this)" data-i18n="copy">Copy</button>
+          </div>
+        </div>
+
+        <div class="manual-divider" data-i18n="orManualExe">Or download and run EXE directly</div>
+
         <div class="steps-grid">
           <div class="step-card">
             <div class="step-num">1</div>
@@ -1119,8 +1215,15 @@
         downloadMacBtn: "Download for macOS (.dmg)",
         downloadWinBtn: "Download for Windows (.exe)",
         metaNote: "macOS 13+ (Apple Silicon & Intel) · Windows 10/11 (x64, ~2.8 MB) · Free · No coding tools required",
-        installHeading: "Install in 30 Seconds",
-        installSub: "No coding tools or Terminal needed — pick macOS or Windows below.",
+        installHeading: "Install in 10 Seconds",
+        installSub: "Pick macOS or Windows — one copy-paste installs and launches with zero security popups.",
+        quickBadge: "✦ NO SECURITY POPUP",
+        macQuickTitle: "10-Second Install (No Xcode or Homebrew Needed)",
+        macQuickHint: "Press <strong>⌘ + Space</strong>, open <strong>Terminal</strong>, paste the line below and press Enter — it downloads, installs to Applications, and launches immediately.",
+        orManualDmg: "Or install manually with DMG",
+        winQuickTitle: "10-Second Install (No SmartScreen Popup)",
+        winQuickHint: "Open the Start Menu, run <strong>PowerShell</strong>, paste the line below and press Enter — it installs SnowPals, adds a Start Menu shortcut, and launches immediately.",
+        orManualExe: "Or download and run EXE directly",
         step1Title: "Download & Open DMG",
         step1Desc: "Click the macOS Download button above to save <strong>SnowPals.dmg</strong>, then double-click it to open.",
         step2Title: "Drag to Applications",
@@ -1173,8 +1276,15 @@
         downloadMacBtn: "macOS용 다운로드 (.dmg)",
         downloadWinBtn: "Windows용 다운로드 (.exe)",
         metaNote: "macOS 13+ (Apple Silicon & Intel) · Windows 10/11 (x64, ~2.8 MB) · 무료 · 설치 프로그램/개발도구 불필요",
-        installHeading: "30초 만에 간편 설치",
-        installSub: "터미널이나 개발 도구 없이, 사용 중인 OS에 맞춰 파일만 내려받으면 됩니다.",
+        installHeading: "보안 경고 없이 10초 설치",
+        installSub: "복사해서 붙여넣기 한 번이면 보안 설정 없이 바로 설치되고 실행됩니다.",
+        quickBadge: "✦ 보안 경고 없음 · 추천",
+        macQuickTitle: "보안 경고 없이 10초 설치 (Xcode · Homebrew 불필요)",
+        macQuickHint: "<strong>⌘ + Space</strong>로 <strong>터미널(Terminal)</strong>을 열고 아래 한 줄을 붙여넣어 엔터를 누르면 다운로드·설치·실행까지 한 번에 끝납니다.",
+        orManualDmg: "또는 DMG 파일로 직접 설치하기",
+        winQuickTitle: "보안 경고 없이 10초 설치 (SmartScreen 경고 없음)",
+        winQuickHint: "시작 메뉴에서 <strong>PowerShell</strong>을 검색해 열고 아래 한 줄을 붙여넣어 엔터를 누르면 시작 메뉴 등록과 실행까지 자동으로 끝납니다.",
+        orManualExe: "또는 EXE 파일로 직접 실행하기",
         step1Title: "DMG 내려받아 열기",
         step1Desc: "위 macOS 다운로드 버튼을 눌러 <strong>SnowPals.dmg</strong>를 받은 뒤 더블클릭해서 엽니다.",
         step2Title: "응용 프로그램으로 드래그",
