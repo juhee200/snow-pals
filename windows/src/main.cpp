@@ -569,7 +569,7 @@ private:
 
     void LoadSettings() {
         std::wstring path = GetSettingsPath();
-        std::ifstream in(fs::path(path));
+        std::ifstream in{ fs::path(path) };
         if (!in.is_open()) return;
         std::string line;
         while (std::getline(in, line)) {
@@ -597,7 +597,7 @@ private:
     void SaveSettings() {
         std::error_code ec;
         fs::create_directories(GetAppDataDir(), ec);
-        std::ofstream out(fs::path(GetSettingsPath()), std::ios::trunc);
+        std::ofstream out{ fs::path(GetSettingsPath()), std::ios::trunc };
         if (!out.is_open()) return;
         out << "snowing=" << (snowing_ ? 1 : 0) << "\n";
         out << "intensity=" << intensity_ << "\n";

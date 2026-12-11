@@ -200,7 +200,7 @@ MonitorOverlay::MonitorOverlay(GraphicsContext& gfx, HINSTANCE hInstance, HMONIT
         return;
     }
     d2dDc_->SetTarget(targetBitmap_.Get());
-    d2dDc_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PIXEL);
+    d2dDc_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
 
     if (FAILED(gfx_.dcompDevice->CreateTargetForHwnd(hwnd_, TRUE, &dcompTarget_))) return;
     if (FAILED(gfx_.dcompDevice->CreateVisual(&dcompVisual_))) return;
