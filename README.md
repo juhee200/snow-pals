@@ -150,6 +150,7 @@ Once running, SnowPals appears in the menu bar with no Dock icon.
 | Floor Snow Burrows | Toggle interactive click-and-drag snow burrow digging on or off (no permissions required). |
 | Characters | Switch between Chiikawa, Twinkle Twinkle, Custom Folder, and Classic (also updates the menu bar icon and sweeper character). |
 | Pals (per Display) | 0 · 1 · 3 · 5 · 7 · 8 · 10 pals (default: 3). |
+| Pal Size | Slider from 60% to 200% in 5% steps (default: 100%), applied live while dragging. Applies to pals walking on window tops. |
 | Open Character Folder | Opens `~/Library/Application Support/SnowPals/Characters` in Finder. |
 | Reload Characters | Reloads PNGs from the custom character folder (falls back to Classic if empty). |
 | Clear Snow | Removes all accumulated snow immediately. |

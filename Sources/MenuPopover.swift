@@ -15,6 +15,7 @@ struct MenuPopoverState {
     let selectedThemeRaw: String
     let themes: [ThemeOptionViewData]
     let palCount: Int
+    let palScale: Double
     let launchAtLogin: Bool
     let isUpdating: Bool
     let availableUpdateTag: String?
@@ -30,6 +31,7 @@ struct MenuPopoverActions {
     let onToggleBurrow: (Bool) -> Void
     let onSelectTheme: (String) -> Void
     let onSelectPalCount: (Int) -> Void
+    let onSelectPalScale: (Double) -> Void
     let onClearSnow: () -> Void
     let onOpenCharacterFolder: () -> Void
     let onReloadCharacters: () -> Void
@@ -360,6 +362,8 @@ final class MenuPopoverController: NSViewController {
 
     private let palCountBadge = NSTextField(labelWithString: "")
     private var palCountButtons: [(count: Int, button: PillButton)] = []
+    private let palScaleBadge = NSTextField(labelWithString: "")
+    private let palScaleSlider = NSSlider(value: 1, minValue: 0.6, maxValue: 2, target: nil, action: nil)
 
     private var updateButton: PillButton!
     private let loginCheck = NSButton(checkboxWithTitle: "로그인 시 자동 실행", target: nil, action: nil)
@@ -626,7 +630,35 @@ final class MenuPopoverController: NSViewController {
             palRow.addArrangedSubview(btn)
             palCountButtons.append((count, btn))
         }
-        let palStack = NSStackView(views: [palHeader, palRow])
+        // 캐릭터 크기 (창 위를 걷는 캐릭터)
+        let scaleTitle = makeSectionLabel("캐릭터 크기")
+        palScaleBadge.font = .monospacedDigitSystemFont(ofSize: 11, weight: .bold)
+        palScaleBadge.textColor = Palette.sky
+        let scaleSpacer = NSView()
+        scaleSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let scaleHeader = NSStackView(views: [scaleTitle, scaleSpacer, palScaleBadge])
+        scaleHeader.orientation = .horizontal
+        scaleHeader.alignment = .centerY
+
+        // 60%~200% 사이를 끄는 대로 바로 반영하는 슬라이더. 양 끝의 작은·큰 아이콘은 방향 표시다.
+        palScaleSlider.isContinuous = true
+        palScaleSlider.controlSize = .small
+        palScaleSlider.target = self
+        palScaleSlider.action = #selector(palScaleSliderChanged(_:))
+        let smallIcon = NSImageView(image: NSImage(systemSymbolName: "figure.walk", accessibilityDescription: "작게") ?? NSImage())
+        smallIcon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+        smallIcon.contentTintColor = .secondaryLabelColor
+        let largeIcon = NSImageView(image: NSImage(systemSymbolName: "figure.walk", accessibilityDescription: "크게") ?? NSImage())
+        largeIcon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        largeIcon.contentTintColor = .secondaryLabelColor
+        smallIcon.setContentHuggingPriority(.required, for: .horizontal)
+        largeIcon.setContentHuggingPriority(.required, for: .horizontal)
+        let scaleRow = NSStackView(views: [smallIcon, palScaleSlider, largeIcon])
+        scaleRow.orientation = .horizontal
+        scaleRow.alignment = .centerY
+        scaleRow.spacing = 7
+
+        let palStack = NSStackView(views: [palHeader, palRow, scaleHeader, scaleRow])
         palStack.orientation = .vertical
         palStack.alignment = .leading
         palStack.spacing = 7
@@ -639,6 +671,8 @@ final class MenuPopoverController: NSViewController {
             palStack.trailingAnchor.constraint(equalTo: palCard.trailingAnchor, constant: -11),
             palHeader.widthAnchor.constraint(equalTo: palStack.widthAnchor),
             palRow.widthAnchor.constraint(equalTo: palStack.widthAnchor),
+            scaleHeader.widthAnchor.constraint(equalTo: palStack.widthAnchor),
+            scaleRow.widthAnchor.constraint(equalTo: palStack.widthAnchor),
         ])
         root.addArrangedSubview(palCard)
 
@@ -751,6 +785,8 @@ final class MenuPopoverController: NSViewController {
         for item in palCountButtons {
             item.button.isSelectedState = (item.count == state.palCount)
         }
+        palScaleBadge.stringValue = "\(Int((state.palScale * 100).rounded()))%"
+        palScaleSlider.doubleValue = state.palScale
 
         if state.isUpdating {
             updateButton.setTitle("업데이트 중…")
@@ -764,6 +800,13 @@ final class MenuPopoverController: NSViewController {
         }
 
         loginCheck.state = state.launchAtLogin ? .on : .off
+    }
+
+    @objc private func palScaleSliderChanged(_ sender: NSSlider) {
+        // 5% 단위로 맞춘다. 끄는 동안 팝오버 전체를 다시 그리지 않고 숫자만 바꾼다.
+        let scale = (sender.doubleValue * 20).rounded() / 20
+        palScaleBadge.stringValue = "\(Int((scale * 100).rounded()))%"
+        actions.onSelectPalScale(scale)
     }
 
     private func rebuildThemesIfNeeded(_ themes: [ThemeOptionViewData], selectedRaw: String) {

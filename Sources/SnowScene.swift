@@ -170,6 +170,8 @@ final class SnowScene {
 
     var snowing = true
     var intensity: Double = 1
+    /// 창 위를 걷는 캐릭터의 표시 배율. 발밑(아래 가운데)을 기준으로 커지고 작아진다.
+    var palScale: CGFloat = 1
     var burrowEnabled = true
     var sweeperEnabled = true {
         didSet {
@@ -974,7 +976,7 @@ final class SnowScene {
             pal.layer.isHidden = false
             pal.layer.opacity = Float(pal.fade)
             pal.layer.position = CGPoint(x: x, y: size.height - y - 1 + hop)
-            var transform = CATransform3DMakeScale(pal.turn * (2 - stretch), stretch, 1)
+            var transform = CATransform3DMakeScale(pal.turn * (2 - stretch) * palScale, stretch * palScale, 1)
             transform = CATransform3DRotate(transform, 0.06 * step * motion + 0.05 * dance, 0, 0, 1)
             pal.layer.transform = transform
             if let set = pal.spriteSet {

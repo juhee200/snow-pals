@@ -145,6 +145,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         get { defaults.object(forKey: "palCount") as? Int ?? 3 }
         set { defaults.set(newValue, forKey: "palCount") }
     }
+    private var palScale: Double {
+        get { min(2, max(0.6, defaults.object(forKey: "palScale") as? Double ?? 1)) }
+        set { defaults.set(newValue, forKey: "palScale") }
+    }
     private func hasBundledTheme(_ theme: CharacterTheme) -> Bool {
         let folder: String
         switch theme {
@@ -204,6 +208,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onSelectPalCount: { [weak self] count in
                 self?.palCount = count
                 self?.applySettings()
+            },
+            onSelectPalScale: { [weak self] scale in
+                // 슬라이더를 끄는 동안 계속 불리므로 그림을 다시 읽는 applySettings를 거치지 않고 크기만 바꾼다.
+                guard let self else { return }
+                self.palScale = scale
+                self.overlays.forEach { $0.scene.palScale = CGFloat(scale) }
             },
             onClearSnow: { [weak self] in
                 self?.clearSnow()
@@ -375,6 +385,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             overlay.scene.snowing = snowing
             overlay.scene.intensity = intensity
             overlay.scene.setPalCount(palCount)
+            overlay.scene.palScale = CGFloat(palScale)
             if !burrowEnabled && !overlay.isDraggingBurrow {
                 overlay.window.ignoresMouseEvents = true
             }
@@ -505,6 +516,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             selectedThemeRaw: currentTheme.rawValue,
             themes: themeOptions,
             palCount: palCount,
+            palScale: palScale,
             launchAtLogin: SMAppService.mainApp.status == .enabled,
             isUpdating: isUpdating,
             availableUpdateTag: availableRelease?.tagName,
