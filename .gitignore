@@ -1,5 +1,6 @@
 # Build outputs & local metadata (excluded from Git)
 build/
 windows/gen/
+promo/
 .caffold/
 .DS_Store
