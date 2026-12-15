@@ -1,8 +1,8 @@
 <div align="center">
 
-# SnowPals
+# SnowPals (눈친구)
 
-**Falling snow and walking desktop pals on your macOS & Windows screens**
+**Falling snow and walking desktop pals on your macOS & Windows screens · 화면 위에 내리는 눈과 창 위를 걷는 귀여운 데스크탑 친구들**
 
 <img src="docs/preview.png" alt="SnowPals preview showing snow piling up on macOS windows and Dock with small characters walking across window tops" width="100%">
 

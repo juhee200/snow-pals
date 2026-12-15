@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://juhee200.github.io/snow-pals/sitemap.xml
