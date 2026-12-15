@@ -738,6 +738,86 @@
       word-break: keep-all;
     }
 
+    /* Menu Bar Controls Showcase */
+    .controls-showcase {
+      display: grid;
+      grid-template-columns: minmax(250px, 310px) 1fr;
+      gap: 24px;
+      align-items: center;
+      background: var(--bg-cloud);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 26px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .popover-frame {
+      background: var(--surface);
+      border: 1.5px solid var(--border-soft);
+      border-radius: 24px;
+      padding: 10px;
+      box-shadow: var(--shadow-hero);
+      margin: 0 auto;
+      max-width: 295px;
+    }
+
+    .popover-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 16px;
+    }
+
+    .controls-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .control-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+      background: var(--surface);
+      border: 1.5px solid rgba(163, 216, 255, 0.45);
+      border-radius: 18px;
+      padding: 14px 16px;
+      box-shadow: 0 5px 14px rgba(137, 207, 240, 0.14);
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+
+    .control-item:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-hover);
+    }
+
+    .control-badge {
+      flex: 0 0 38px;
+      height: 38px;
+      border-radius: 13px;
+      background: var(--bg-cloud-deep);
+      border: 1.5px solid rgba(163, 216, 255, 0.65);
+      color: var(--accent-hover);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+    }
+
+    .control-item h3 {
+      font-family: var(--font-display);
+      font-size: 0.98rem;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+
+    .control-item p {
+      font-size: 0.87rem;
+      color: var(--text-soft);
+      line-height: 1.55;
+      word-break: keep-all;
+    }
+
     /* Characters */
     .theme-block {
       background: var(--bg-cloud);
@@ -907,7 +987,7 @@
     }
 
     @media (max-width: 820px) {
-      .steps-grid, .media-grid, .feat-grid { grid-template-columns: 1fr; }
+      .steps-grid, .media-grid, .feat-grid, .controls-showcase { grid-template-columns: 1fr; }
       .gatekeeper-box { flex-direction: column; }
       .nav { padding: 8px 12px; }
     }
@@ -1183,6 +1263,65 @@
       </div>
     </section>
 
+    <!-- Menu Bar Controls -->
+    <section id="controls">
+      <div class="section-head">
+        <span class="section-kicker">✦ MENU BAR POPOVER</span>
+        <h2 data-i18n="ctrlHeading">Visual Menu Bar Controls</h2>
+        <p data-i18n="ctrlSub">Adjust snowfall, floor sweeper, snow burrows, character themes, pal count, and character size right from the menu bar.</p>
+      </div>
+
+      <div class="controls-showcase">
+        <div class="popover-frame">
+          <img src="menu-popover.jpg" alt="SnowPals macOS menu bar popover with snowfall toggles, sweeper, snow burrows, character theme cards, pal count, and character size slider" loading="lazy" />
+        </div>
+        <div class="controls-list">
+          <div class="control-item">
+            <div class="control-badge" aria-hidden="true">❄</div>
+            <div>
+              <h3 data-i18n="ctrl1Title">Snowfall &amp; Snow Amount</h3>
+              <p data-i18n="ctrl1Desc">Toggle snowfall on/off anytime and switch between Light, Normal, and Heavy snow.</p>
+            </div>
+          </div>
+          <div class="control-item">
+            <div class="control-badge" aria-hidden="true">🧹</div>
+            <div>
+              <h3 data-i18n="ctrl2Title">Floor Snow Sweeper</h3>
+              <p data-i18n="ctrl2Desc">Auto-sweeps floor snow once it reaches ~1 cm. Turn it off to let bottom snow pile up endlessly.</p>
+            </div>
+          </div>
+          <div class="control-item">
+            <div class="control-badge" aria-hidden="true">🐾</div>
+            <div>
+              <h3 data-i18n="ctrl3Title">Floor Snow Burrows</h3>
+              <p data-i18n="ctrl3Desc">Click or drag piled floor snow to dig connected underground tunnels for your pals to explore.</p>
+            </div>
+          </div>
+          <div class="control-item">
+            <div class="control-badge" aria-hidden="true">🎨</div>
+            <div>
+              <h3 data-i18n="ctrl4Title">Character Theme Cards</h3>
+              <p data-i18n="ctrl4Desc">Switch between Chiikawa (10), Twinkle Twinkle (7), your Custom PNG Folder, and Classic built-in pals in one click.</p>
+            </div>
+          </div>
+          <div class="control-item">
+            <div class="control-badge" aria-hidden="true">↔</div>
+            <div>
+              <h3 data-i18n="ctrl5Title">Pal Count &amp; Size Slider (60%–200%)</h3>
+              <p data-i18n="ctrl5Desc">Pick 0–10 pals per display and smoothly resize characters from 60% up to 200% in real time.</p>
+            </div>
+          </div>
+          <div class="control-item">
+            <div class="control-badge" aria-hidden="true">✨</div>
+            <div>
+              <h3 data-i18n="ctrl6Title">Quick Actions &amp; One-Click Update</h3>
+              <p data-i18n="ctrl6Desc">Clear snow, open or reload your custom folder, check for updates, and toggle Launch at Login from one clean panel.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Bundled Characters -->
     <section id="characters">
       <div class="section-head">
@@ -1320,6 +1459,20 @@
         sweepDesc: "Once floor snow builds up (~1 cm), a sweeper strolls across to clear it away.",
         multiTitle: "Overlapping Windows",
         multiDesc: "Snow naturally piles only on exposed roof ledges — sheltered sections under upper windows stay clear while pals walk across every open window.",
+        ctrlHeading: "Visual Menu Bar Controls",
+        ctrlSub: "Adjust snowfall, floor sweeper, snow burrows, character themes, pal count, and character size right from the menu bar.",
+        ctrl1Title: "Snowfall &amp; Snow Amount",
+        ctrl1Desc: "Toggle snowfall on/off anytime and switch between Light, Normal, and Heavy snow.",
+        ctrl2Title: "Floor Snow Sweeper",
+        ctrl2Desc: "Auto-sweeps floor snow once it reaches ~1 cm. Turn it off to let bottom snow pile up endlessly.",
+        ctrl3Title: "Floor Snow Burrows",
+        ctrl3Desc: "Click or drag piled floor snow to dig connected underground tunnels for your pals to explore.",
+        ctrl4Title: "Character Theme Cards",
+        ctrl4Desc: "Switch between Chiikawa (10), Twinkle Twinkle (7), your Custom PNG Folder, and Classic built-in pals in one click.",
+        ctrl5Title: "Pal Count &amp; Size Slider (60%–200%)",
+        ctrl5Desc: "Pick 0–10 pals per display and smoothly resize characters from 60% up to 200% in real time.",
+        ctrl6Title: "Quick Actions &amp; One-Click Update",
+        ctrl6Desc: "Clear snow, open or reload your custom folder, check for updates, and toggle Launch at Login from one clean panel.",
         charHeading: "Bundled Themes &amp; Custom Characters",
         charSub: "Switch themes anytime from the menu bar or system tray, or drop your own transparent PNGs into the custom folder.",
         chiikawaCount: "10 Pals + Sweeper",
@@ -1378,6 +1531,20 @@
         sweepDesc: "바닥에 눈이 일정 높이(~1cm) 이상 쌓이면 빗자루 캐릭터가 지나가며 깔끔하게 쓸어줍니다.",
         multiTitle: "여러 창이 겹쳐 있을 때",
         multiDesc: "위 창에 가려진 부분은 눈이 쌓이지 않고, 드러난 지붕에만 자연스럽게 쌓이며 모든 창 위를 친구들이 걸어 다닙니다.",
+        ctrlHeading: "한눈에 조절하는 상단바 컨트롤",
+        ctrlSub: "메뉴 막대 아이콘을 눌러 눈 양, 청소부, 눈굴 파기, 캐릭터 테마·수·크기까지 직관적으로 바꿀 수 있습니다.",
+        ctrl1Title: "눈 내리기 &amp; 눈 양 조절",
+        ctrl1Desc: "눈 내리기 ON/OFF와 적게 · 보통 · 많이 3단계 강설량을 바로 전환합니다.",
+        ctrl2Title: "바닥 눈 청소부 ON/OFF",
+        ctrl2Desc: "바닥 눈이 1cm 쌓이면 자동으로 쓸어 치우며, 스위치를 끄면 바닥 눈이 끝없이 쌓입니다.",
+        ctrl3Title: "바닥 눈굴 파기 ON/OFF",
+        ctrl3Desc: "바닥에 쌓인 눈을 클릭하거나 드래그해 캐릭터가 탐험하는 지하 눈굴을 팔 수 있습니다.",
+        ctrl4Title: "캐릭터 테마 카드 선택",
+        ctrl4Desc: "치이카와(10종) · 트윙클트윙클(7종) · 사용자 폴더(PNG) · 기본 도형을 미리보기 카드로 바로 바꿉니다.",
+        ctrl5Title: "친구 수 &amp; 캐릭터 크기 슬라이더 (60%~200%)",
+        ctrl5Desc: "모니터당 0~10마리 선택은 물론, 슬라이더로 캐릭터 크기를 60%부터 200%까지 실시간으로 키우고 줄입니다.",
+        ctrl6Title: "빠른 작업 &amp; 자동 업데이트",
+        ctrl6Desc: "쌓인 눈 치우기, 캐릭터 폴더 열기·새로고침, 원클릭 업데이트, 로그인 시 자동 실행까지 한곳에 담았습니다.",
         charHeading: "기본 제공 테마 &amp; 내 캐릭터 넣기",
         charSub: "메뉴 막대나 트레이에서 테마를 언제든 바꿀 수 있고, 배경이 투명한 PNG를 넣어 나만의 캐릭터도 띄울 수 있습니다.",
         chiikawaCount: "10종 + 청소부",

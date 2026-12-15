@@ -142,21 +142,30 @@ Once running, SnowPals appears in the menu bar with no Dock icon.
 
 ## Menu Bar Controls
 
+Click the SnowPals icon in your menu bar to open the frosted-glass visual control popover:
+
+<table>
+<tr>
+  <td align="center" valign="top" width="38%">
+    <img src="docs/menu-popover.jpg" alt="SnowPals macOS menu bar control popover showing snowfall toggles, snow amount, sweeper, snow burrows, theme cards, pal count, character size slider, and quick actions" width="280">
+  </td>
+  <td valign="top" width="62%">
+
 | Menu Item | Description |
 |---|---|
-| Snowfall | Toggle new snowfall on or off (existing snow remains). |
-| Snow Amount | Light (0.5x) · Normal (1x) · Heavy (2x) |
-| Floor Snow Sweeper | Toggle the floor sweeper on or off. Turn it off to let bottom snow accumulate endlessly while keeping window roof snow at its normal height. |
-| Floor Snow Burrows | Toggle interactive click-and-drag snow burrow digging on or off (no permissions required). |
-| Characters | Switch between Chiikawa, Twinkle Twinkle, Custom Folder, and Classic (also updates the menu bar icon and sweeper character). |
-| Pals (per Display) | 0 · 1 · 3 · 5 · 7 · 8 · 10 pals (default: 3). |
-| Pal Size | Slider from 60% to 200% in 5% steps (default: 100%), applied live while dragging. Applies to pals walking on window tops. |
-| Open Character Folder | Opens `~/Library/Application Support/SnowPals/Characters` in Finder. |
-| Reload Characters | Reloads PNGs from the custom character folder (falls back to Classic if empty). |
-| Clear Snow | Removes all accumulated snow immediately. |
-| Update… (`⌘U`) | Checks GitHub Releases for new versions and downloads/installs updates in one click (also supports local source rebuilds and `.app`/`.dmg` files). |
-| Launch at Login | Registers or unregisters SnowPals as a macOS login item. |
-| Quit | Exits SnowPals. |
+| **Snowfall** | Toggle new snowfall on or off (existing snow remains). |
+| **Snow Amount** | Light (`0.5x`) · Normal (`1x`) · Heavy (`2x`). |
+| **Floor Snow Sweeper** | Auto-sweeps floor snow at ~1 cm. Turn **off** to let bottom snow accumulate endlessly while keeping window roof snow at its normal height. |
+| **Floor Snow Burrows** | Toggle interactive click-and-drag snow burrow digging on or off (no permissions required). |
+| **Characters** | Visual theme cards for **Chiikawa** (10), **Twinkle Twinkle** (7), **Custom Folder** (PNGs), and **Classic** (penguin, fox, snowman). |
+| **Pals (per Display)** | `0` · `1` · `3` · `5` · `7` · `8` · `10` pals (default: `3`). |
+| **Pal Size** | Slider from `60%` to `200%` in `5%` steps (default: `100%`), applied live while dragging for pals walking on window tops. |
+| **Quick Actions** | **Clear Snow**, **Open Character Folder** (`~/Library/Application Support/SnowPals/Characters`), **Reload Characters**, and one-click **Update…** (`⌘U`). |
+| **Launch at Login / Quit** | Register or unregister as a macOS login item, or exit SnowPals. |
+
+  </td>
+</tr>
+</table>
 
 ## Build & Update
 
