@@ -37,7 +37,7 @@ Snow naturally accumulates only on exposed roof ledges — sheltered sections un
 
 ## Characters & Themes
 
-SnowPals ships with two bundled fan-art themes (**Chiikawa** and **Twinkle Twinkle**), a built-in **Classic** set (penguin, fox, snowman), and a **Custom Folder** mode so you can drop in your own transparent PNGs at any time.
+SnowPals ships with three bundled themes (**Chiikawa**, **Twinkle Twinkle**, and **Pokémon**), a built-in **Classic** set (penguin, fox, snowman), and a **Custom Folder** mode so you can drop in your own transparent PNGs at any time.
 
 ### Chiikawa
 
@@ -71,6 +71,25 @@ SnowPals ships with two bundled fan-art themes (**Chiikawa** and **Twinkle Twink
   <td align="center"><img src="Resources/Themes/twinkle/05_pastel_fluff.png" height="72" alt="Pastel Fluff"><br><sub>Pastel Fluff</sub></td>
   <td align="center"><img src="Resources/Themes/twinkle/06_snowman.png" height="72" alt="Snowman"><br><sub>Snowman</sub></td>
   <td align="center"><img src="Resources/Themes/twinkle/07_rainbow_pom.png" height="72" alt="Rainbow Pom"><br><sub>Rainbow Pom</sub></td>
+</tr>
+</table>
+
+### Pokémon
+
+<table>
+<tr>
+  <td align="center"><img src="Resources/Themes/pokemon/01_pikachu.png" height="72" alt="Pikachu"><br><sub>Pikachu</sub></td>
+  <td align="center"><img src="Resources/Themes/pokemon/02_charmander.png" height="72" alt="Charmander"><br><sub>Charmander</sub></td>
+  <td align="center"><img src="Resources/Themes/pokemon/03_squirtle.png" height="72" alt="Squirtle"><br><sub>Squirtle</sub></td>
+  <td align="center"><img src="Resources/Themes/pokemon/04_dragonite.png" height="72" alt="Dragonite"><br><sub>Dragonite</sub></td>
+  <td align="center"><img src="Resources/Themes/pokemon/05_bulbasaur.png" height="72" alt="Bulbasaur"><br><sub>Bulbasaur</sub></td>
+</tr>
+<tr>
+  <td align="center"><img src="Resources/Themes/pokemon/06_chikorita.png" height="72" alt="Chikorita"><br><sub>Chikorita</sub></td>
+  <td align="center"><img src="Resources/Themes/pokemon/07_wobbuffet.png" height="72" alt="Wobbuffet"><br><sub>Wobbuffet</sub></td>
+  <td align="center"><img src="Resources/Themes/pokemon/08_meowth.png" height="72" alt="Meowth"><br><sub>Meowth</sub></td>
+  <td align="center"><img src="Resources/Themes/pokemon/09_psyduck.png" height="72" alt="Psyduck"><br><sub>Psyduck</sub></td>
+  <td align="center"><img src="Resources/Themes/pokemon/10_ditto.png" height="72" alt="Ditto"><br><sub>Ditto</sub></td>
 </tr>
 </table>
 
@@ -157,7 +176,7 @@ Click the SnowPals icon in your menu bar to open the frosted-glass visual contro
 | **Snow Amount** | Light (`0.5x`) · Normal (`1x`) · Heavy (`2x`). |
 | **Floor Snow Sweeper** | Auto-sweeps floor snow at ~1 cm. Turn **off** to let bottom snow accumulate endlessly while keeping window roof snow at its normal height. |
 | **Floor Snow Burrows** | Toggle interactive click-and-drag snow burrow digging on or off (no permissions required). |
-| **Characters** | Visual theme cards for **Chiikawa** (10), **Twinkle Twinkle** (7), **Custom Folder** (PNGs), and **Classic** (penguin, fox, snowman). |
+| **Characters** | Visual theme cards for **Chiikawa** (10), **Twinkle Twinkle** (7), **Pokémon** (10), **Custom Folder** (PNGs), and **Classic** (penguin, fox, snowman). |
 | **Pals (per Display)** | `0` · `1` · `3` · `5` · `7` · `8` · `10` pals (default: `3`). |
 | **Pal Size** | Slider from `60%` to `200%` in `5%` steps (default: `100%`), applied live while dragging for pals walking on window tops. |
 | **Quick Actions** | **Clear Snow**, **Open Character Folder** (`~/Library/Application Support/SnowPals/Characters`), **Reload Characters**, and one-click **Update…** (`⌘U`). |
@@ -206,4 +225,4 @@ Pushing a version tag (`git tag v1.6.3 && git push origin v1.6.3`) triggers `.gi
 
 ## Notice
 
-This is an unofficial fan project. Chiikawa and all related characters belong to Nagano and their respective rights holders; Twinkle Twinkle and all related characters belong to POP MART and their respective rights holders. The bundled fan-art sprites carry no license for commercial use or redistribution, and they will be taken down promptly on request.
+This is an unofficial fan project. Chiikawa and all related characters belong to Nagano and their respective rights holders; Twinkle Twinkle and all related characters belong to POP MART and their respective rights holders; Pokémon and all related characters belong to Nintendo, Creatures, Game Freak, and The Pokémon Company (official artwork sourced via [PokeAPI/sprites](https://github.com/PokeAPI/sprites)). The bundled sprites carry no license for commercial use or redistribution, and they will be taken down promptly on request.

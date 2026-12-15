@@ -44,6 +44,7 @@ enum MenuId : UINT {
     IDM_THEME_TWINKLE = 1021,
     IDM_THEME_CUSTOM = 1022,
     IDM_THEME_CLASSIC = 1023,
+    IDM_THEME_POKEMON = 1024,
     IDM_PAL_BASE = 1030, // + count (0, 1, 3, 5, 7, 8, 10)
     IDM_OPEN_FOLDER = 1050,
     IDM_RELOAD_CHARS = 1051,
@@ -57,6 +58,7 @@ enum MenuId : UINT {
 enum class Theme {
     Chiikawa,
     Twinkle,
+    Pokemon,
     Custom,
     Classic,
 };
@@ -344,6 +346,7 @@ private:
     void LoadEmbeddedAssets() {
         std::vector<std::pair<std::wstring, Microsoft::WRL::ComPtr<ID2D1Bitmap>>> chiikawaRaw;
         std::vector<std::pair<std::wstring, Microsoft::WRL::ComPtr<ID2D1Bitmap>>> twinkleRaw;
+        std::vector<std::pair<std::wstring, Microsoft::WRL::ComPtr<ID2D1Bitmap>>> pokemonRaw;
 
         for (const auto& entry : kEmbeddedPngs) {
             auto bmp = LoadEmbeddedPng(entry.resourceId);
@@ -356,6 +359,11 @@ private:
                 if (path == L"Themes/twinkle/06_snowman.png") {
                     twinkleSweeper_ = bmp;
                 }
+            } else if (path.rfind(L"Themes/pokemon/", 0) == 0) {
+                pokemonRaw.emplace_back(path.substr(15), bmp);
+                if (path == L"Themes/pokemon/01_pikachu.png") {
+                    pokemonSweeper_ = bmp;
+                }
             } else if (path == L"Sweeper/usagi_broom.png") {
                 chiikawaSweeper_ = bmp;
             }
@@ -363,9 +371,11 @@ private:
 
         std::sort(chiikawaRaw.begin(), chiikawaRaw.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         std::sort(twinkleRaw.begin(), twinkleRaw.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::sort(pokemonRaw.begin(), pokemonRaw.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 
         chiikawaSets_ = GroupSprites(chiikawaRaw);
         twinkleSets_ = GroupSprites(twinkleRaw);
+        pokemonSets_ = GroupSprites(pokemonRaw);
     }
 
     std::vector<PalSpriteSet> LoadCustomSprites() {
@@ -422,6 +432,10 @@ private:
             case Theme::Twinkle:
                 sets = twinkleSets_;
                 sweeper = twinkleSweeper_ ? twinkleSweeper_ : (sets.empty() ? nullptr : sets[0].walk);
+                break;
+            case Theme::Pokemon:
+                sets = pokemonSets_;
+                sweeper = pokemonSweeper_ ? pokemonSweeper_ : (sets.empty() ? nullptr : sets[0].walk);
                 break;
             case Theme::Custom:
                 sets = LoadCustomSprites();
@@ -528,7 +542,11 @@ private:
             AppendMenuW(themeMenu, MF_STRING | (theme_ == Theme::Twinkle ? MF_CHECKED : 0), IDM_THEME_TWINKLE,
                         LText(L"트윙클트윙클", L"Twinkle Twinkle"));
         }
-        if (!chiikawaSets_.empty() || !twinkleSets_.empty()) {
+        if (!pokemonSets_.empty()) {
+            AppendMenuW(themeMenu, MF_STRING | (theme_ == Theme::Pokemon ? MF_CHECKED : 0), IDM_THEME_POKEMON,
+                        LText(L"포켓몬", L"Pokémon"));
+        }
+        if (!chiikawaSets_.empty() || !twinkleSets_.empty() || !pokemonSets_.empty()) {
             AppendMenuW(themeMenu, MF_SEPARATOR, 0, nullptr);
         }
         AppendMenuW(themeMenu, MF_STRING | (theme_ == Theme::Custom ? MF_CHECKED : 0), IDM_THEME_CUSTOM,
@@ -615,6 +633,11 @@ private:
                 break;
             case IDM_THEME_TWINKLE:
                 theme_ = Theme::Twinkle;
+                SaveSettings();
+                ApplySettings();
+                break;
+            case IDM_THEME_POKEMON:
+                theme_ = Theme::Pokemon;
                 SaveSettings();
                 ApplySettings();
                 break;
@@ -728,6 +751,7 @@ private:
                 } else if (k == "theme") {
                     if (v == "chiikawa") theme_ = Theme::Chiikawa;
                     else if (v == "twinkle") theme_ = Theme::Twinkle;
+                    else if (v == "pokemon") theme_ = Theme::Pokemon;
                     else if (v == "custom") theme_ = Theme::Custom;
                     else if (v == "classic") theme_ = Theme::Classic;
                 }
@@ -747,6 +771,7 @@ private:
         out << "palCount=" << palCount_ << "\n";
         const char* themeStr = "chiikawa";
         if (theme_ == Theme::Twinkle) themeStr = "twinkle";
+        else if (theme_ == Theme::Pokemon) themeStr = "pokemon";
         else if (theme_ == Theme::Custom) themeStr = "custom";
         else if (theme_ == Theme::Classic) themeStr = "classic";
         out << "theme=" << themeStr << "\n";
@@ -767,8 +792,10 @@ private:
 
     std::vector<PalSpriteSet> chiikawaSets_;
     std::vector<PalSpriteSet> twinkleSets_;
+    std::vector<PalSpriteSet> pokemonSets_;
     Microsoft::WRL::ComPtr<ID2D1Bitmap> chiikawaSweeper_;
     Microsoft::WRL::ComPtr<ID2D1Bitmap> twinkleSweeper_;
+    Microsoft::WRL::ComPtr<ID2D1Bitmap> pokemonSweeper_;
 
     bool snowing_ = true;
     bool sweeperEnabled_ = true;

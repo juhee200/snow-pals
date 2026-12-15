@@ -97,6 +97,7 @@ final class Overlay {
 private enum CharacterTheme: String, CaseIterable {
     case chiikawa
     case twinkle
+    case pokemon
     case custom
     case classic
 
@@ -104,6 +105,7 @@ private enum CharacterTheme: String, CaseIterable {
         switch self {
         case .chiikawa: return "치이카와"
         case .twinkle: return "트윙클트윙클"
+        case .pokemon: return "포켓몬"
         case .custom: return "사용자 폴더"
         case .classic: return "기본 도형 (펭귄·여우·눈사람)"
         }
@@ -154,6 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch theme {
         case .chiikawa: folder = "Themes/chiikawa"
         case .twinkle: folder = "Themes/twinkle"
+        case .pokemon: folder = "Themes/pokemon"
         case .custom, .classic: return true
         }
         guard let dir = Bundle.main.resourceURL?.appendingPathComponent(folder, isDirectory: true) else { return false }
@@ -343,6 +346,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return []
             }
             return Self.loadSpriteSets(from: dir)
+        case .pokemon:
+            guard let dir = Bundle.main.resourceURL?.appendingPathComponent("Themes/pokemon", isDirectory: true) else {
+                return []
+            }
+            return Self.loadSpriteSets(from: dir)
         case .custom:
             return Self.loadSpriteSets(from: characterFolder)
         case .classic:
@@ -362,6 +370,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return loadBundledCGImage("Sweeper/usagi_broom.png") ?? fallback
         case .twinkle:
             return loadBundledCGImage("Themes/twinkle/06_snowman.png") ?? spriteSets.first?.walk ?? fallback
+        case .pokemon:
+            return loadBundledCGImage("Themes/pokemon/01_pikachu.png") ?? spriteSets.first?.walk ?? fallback
         case .custom:
             return spriteSets.first?.walk ?? loadBundledCGImage("Sweeper/usagi_broom.png") ?? fallback
         case .classic:
@@ -490,6 +500,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 previewImage: makeNSImage(loadBundledCGImage("Themes/twinkle/07_rainbow_pom.png"), height: 28)
             ))
         }
+        if hasBundledTheme(.pokemon) {
+            let count = loadSpriteSets(for: .pokemon).count
+            themeOptions.append(ThemeOptionViewData(
+                rawValue: CharacterTheme.pokemon.rawValue,
+                title: "포켓몬",
+                subtitle: "\(count)종",
+                previewImage: makeNSImage(loadBundledCGImage("Themes/pokemon/01_pikachu.png"), height: 28)
+            ))
+        }
         let customSets = Self.loadSpriteSets(from: characterFolder)
         themeOptions.append(ThemeOptionViewData(
             rawValue: CharacterTheme.custom.rawValue,
@@ -540,6 +559,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             cgImage = loadBundledCGImage("Themes/chiikawa/01_chiikawa_idle.png")
         case .twinkle:
             cgImage = loadBundledCGImage("Themes/twinkle/07_rainbow_pom.png")
+        case .pokemon:
+            cgImage = loadBundledCGImage("Themes/pokemon/01_pikachu.png")
         case .custom:
             cgImage = Self.loadSpriteSets(from: characterFolder).first?.walk
                 ?? loadBundledCGImage("Themes/chiikawa/01_chiikawa_idle.png")
