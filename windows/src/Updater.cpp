@@ -165,6 +165,76 @@ bool HttpGetBytes(const std::wstring& fullUrl, std::vector<char>& outData, std::
     return ok;
 }
 
+bool ResolveLatestTagViaRedirect(std::wstring& outTag, std::wstring& outError) {
+    HINTERNET session = WinHttpOpen(L"SnowPals-Updater/1.0",
+                                    WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                                    WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) {
+        outError = L"Failed to open HTTP session.";
+        return false;
+    }
+    WinHttpSetTimeouts(session, 10000, 10000, 15000, 15000);
+
+    HINTERNET conn = WinHttpConnect(session, L"github.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!conn) {
+        WinHttpCloseHandle(session);
+        outError = L"Failed to connect to GitHub.";
+        return false;
+    }
+
+    HINTERNET req = WinHttpOpenRequest(conn, L"HEAD", L"/juhee200/snow-pals/releases/latest", nullptr,
+                                       WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+    if (!req) {
+        WinHttpCloseHandle(conn);
+        WinHttpCloseHandle(session);
+        outError = L"Failed to create HTTP request.";
+        return false;
+    }
+
+    DWORD disableRedirects = WINHTTP_DISABLE_REDIRECTS;
+    WinHttpSetOption(req, WINHTTP_OPTION_DISABLE_FEATURE, &disableRedirects, sizeof(disableRedirects));
+
+    bool ok = false;
+    if (WinHttpSendRequest(req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+        WinHttpReceiveResponse(req, nullptr)) {
+        DWORD status = 0;
+        DWORD statusSize = sizeof(status);
+        WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                            WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX);
+        if (status >= 300 && status < 400) {
+            DWORD locBytes = 0;
+            WinHttpQueryHeaders(req, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX,
+                                nullptr, &locBytes, WINHTTP_NO_HEADER_INDEX);
+            if (locBytes > 0) {
+                std::wstring location(locBytes / sizeof(wchar_t), L'\0');
+                if (WinHttpQueryHeaders(req, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX,
+                                        location.data(), &locBytes, WINHTTP_NO_HEADER_INDEX)) {
+                    while (!location.empty() && location.back() == L'\0') location.pop_back();
+                    const std::wstring marker = L"/releases/tag/";
+                    size_t pos = location.find(marker);
+                    if (pos != std::wstring::npos) {
+                        std::wstring tag = location.substr(pos + marker.size());
+                        size_t cut = tag.find_first_of(L"/?#");
+                        if (cut != std::wstring::npos) tag = tag.substr(0, cut);
+                        if (!tag.empty()) {
+                            outTag = tag;
+                            ok = true;
+                        }
+                    }
+                }
+            }
+        }
+        if (!ok) outError = L"HTTP status " + std::to_wstring(status);
+    } else {
+        outError = L"Network error while contacting GitHub.";
+    }
+
+    WinHttpCloseHandle(req);
+    WinHttpCloseHandle(conn);
+    WinHttpCloseHandle(session);
+    return ok;
+}
+
 } // namespace
 
 bool WinUpdater::IsNewerVersion(const std::wstring& remote, const std::wstring& local) {
@@ -181,6 +251,20 @@ bool WinUpdater::IsNewerVersion(const std::wstring& remote, const std::wstring& 
 
 WinReleaseInfo WinUpdater::CheckLatest(const std::wstring& currentVersion) {
     WinReleaseInfo info;
+    std::wstring tagWide;
+    std::wstring redirectErr;
+    // Prefer the web releases/latest redirect first so shared/corporate IPs avoid GitHub API 60 req/hr 403 limits.
+    if (ResolveLatestTagViaRedirect(tagWide, redirectErr)) {
+        info.ok = true;
+        info.tagName = tagWide;
+        info.version = (!info.tagName.empty() && (info.tagName[0] == L'v' || info.tagName[0] == L'V'))
+            ? info.tagName.substr(1) : info.tagName;
+        info.exeUrl = L"https://github.com/juhee200/snow-pals/releases/download/" +
+            info.tagName + L"/SnowPals-" + info.version + L"-win64.exe";
+        info.hasUpdate = !info.exeUrl.empty() && IsNewerVersion(info.version, currentVersion);
+        return info;
+    }
+
     std::vector<char> body;
     std::wstring err;
     if (!HttpGetBytes(L"https://api.github.com/repos/juhee200/snow-pals/releases/latest", body, err)) {

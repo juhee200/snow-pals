@@ -4,14 +4,26 @@
 set -eu
 
 REPO="juhee200/snow-pals"
+LATEST_URL="https://github.com/${REPO}/releases/latest"
 API_URL="https://api.github.com/repos/${REPO}/releases/latest"
 
 echo "❄ SnowPals 설치를 시작합니다... (Installing SnowPals for macOS)"
 
-# 1. Fetch latest release metadata and locate .dmg URL (POSIX tools only)
-RELEASE_JSON="$(curl -fsSL -H "Accept: application/vnd.github+json" -H "User-Agent: SnowPals-Installer" "$API_URL")"
-TAG_NAME="$(printf '%s' "$RELEASE_JSON" | tr ',' '\n' | grep '"tag_name"' | head -n 1 | sed 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/')"
-DMG_URL="$(printf '%s' "$RELEASE_JSON" | tr ',' '\n' | grep '"browser_download_url"' | grep '\.dmg"' | head -n 1 | sed 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/')"
+# 1. Resolve latest tag via web redirect first (avoids unauthenticated GitHub API 403 rate limits)
+TAG_NAME=""
+DMG_URL=""
+REDIRECT_URL="$(curl -fsSI -o /dev/null -w '%{redirect_url}' "$LATEST_URL" 2>/dev/null || true)"
+TAG_NAME="$(printf '%s' "$REDIRECT_URL" | sed -n 's|.*/releases/tag/\([^/?#]*\).*|\1|p')"
+
+if [ -n "$TAG_NAME" ]; then
+    VERSION="${TAG_NAME#v}"
+    VERSION="${VERSION#V}"
+    DMG_URL="https://github.com/${REPO}/releases/download/${TAG_NAME}/SnowPals-${VERSION}.dmg"
+else
+    RELEASE_JSON="$(curl -fsSL -H "Accept: application/vnd.github+json" -H "User-Agent: SnowPals-Installer" "$API_URL")"
+    TAG_NAME="$(printf '%s' "$RELEASE_JSON" | tr ',' '\n' | grep '"tag_name"' | head -n 1 | sed 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/')"
+    DMG_URL="$(printf '%s' "$RELEASE_JSON" | tr ',' '\n' | grep '"browser_download_url"' | grep '\.dmg"' | head -n 1 | sed 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/')"
+fi
 
 if [ -z "$DMG_URL" ]; then
     echo "오류: 최신 macOS DMG 다운로드 주소를 찾지 못했습니다." >&2

@@ -2,8 +2,9 @@
 # Usage: irm https://juhee200.github.io/snow-pals/install.ps1 | iex
 $ErrorActionPreference = "Stop"
 
-$Repo   = "juhee200/snow-pals"
-$ApiUrl = "https://api.github.com/repos/$Repo/releases/latest"
+$Repo      = "juhee200/snow-pals"
+$LatestUrl = "https://github.com/$Repo/releases/latest"
+$ApiUrl    = "https://api.github.com/repos/$Repo/releases/latest"
 
 Write-Host "SnowPals installation starting... (Windows x64)" -ForegroundColor Cyan
 
@@ -12,13 +13,38 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 } catch {}
 
-# 1. Query latest GitHub Release
-$headers = @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "SnowPals-Installer" }
-$release = Invoke-RestMethod -Uri $ApiUrl -Headers $headers
-$tag     = $release.tag_name
-$asset   = $release.assets | Where-Object { $_.name -like "*.exe" } | Select-Object -First 1
+# 1. Resolve latest tag via web redirect first (avoids unauthenticated GitHub API 403 rate limits)
+$tag = $null
+$downloadUrl = $null
+try {
+    $req = [System.Net.HttpWebRequest]::Create($LatestUrl)
+    $req.Method = "HEAD"
+    $req.AllowAutoRedirect = $false
+    $req.UserAgent = "SnowPals-Installer"
+    $resp = $req.GetResponse()
+    try {
+        $loc = $resp.Headers["Location"]
+        if ($loc -and $loc -match "/releases/tag/([^/?#]+)") {
+            $tag = $Matches[1]
+            $ver = $tag -replace "^[vV]", ""
+            $downloadUrl = "https://github.com/$Repo/releases/download/$tag/SnowPals-$ver-win64.exe"
+        }
+    } finally {
+        $resp.Close()
+    }
+} catch {}
 
-if (-not $asset -or -not $asset.browser_download_url) {
+if (-not $downloadUrl) {
+    $headers = @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "SnowPals-Installer" }
+    $release = Invoke-RestMethod -Uri $ApiUrl -Headers $headers
+    $tag     = $release.tag_name
+    $asset   = $release.assets | Where-Object { $_.name -like "*.exe" } | Select-Object -First 1
+    if ($asset -and $asset.browser_download_url) {
+        $downloadUrl = $asset.browser_download_url
+    }
+}
+
+if (-not $downloadUrl) {
     throw "Could not find a Windows .exe asset in the latest release."
 }
 
@@ -30,7 +56,7 @@ New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 
 # 2. Download standalone .exe directly via PowerShell (no browser Zone.Identifier)
 Write-Host "Downloading SnowPals $tag..." -ForegroundColor Cyan
-Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tempExe -UseBasicParsing
+Invoke-WebRequest -Uri $downloadUrl -OutFile $tempExe -UseBasicParsing
 
 # 3. Stop running instance if present and swap binary
 Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "SnowPals*" } | ForEach-Object {

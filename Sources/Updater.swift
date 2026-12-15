@@ -9,7 +9,18 @@ struct LatestRelease: Equatable {
 }
 
 enum ReleaseChecker {
+    private static let repoBase = "https://github.com/juhee200/snow-pals"
+    private static let latestWebURL = URL(string: "\(repoBase)/releases/latest")!
     private static let latestAPI = URL(string: "https://api.github.com/repos/juhee200/snow-pals/releases/latest")!
+
+    private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest,
+                        completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
 
     static var currentVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
@@ -34,7 +45,59 @@ enum ReleaseChecker {
         return false
     }
 
+    /// 공용 IP의 GitHub API 시간당 60회 제한(HTTP 403)을 피하기 위해
+    /// 먼저 releases/latest 웹 리다이렉트로 최신 태그를 확인하고, 실패 시에만 API로 폴백한다.
     static func fetchLatest(completion: @escaping (Result<LatestRelease, Error>) -> Void) {
+        fetchLatestViaRedirect { result in
+            switch result {
+            case .success(let release):
+                DispatchQueue.main.async { completion(.success(release)) }
+            case .failure:
+                fetchLatestViaAPI(completion: completion)
+            }
+        }
+    }
+
+    private static func extractTag(from urlString: String) -> String? {
+        guard let range = urlString.range(of: "/releases/tag/") else { return nil }
+        let tail = urlString[range.upperBound...]
+        let raw = tail.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
+        let tag = String(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+        return tag.isEmpty ? nil : tag
+    }
+
+    private static func fetchLatestViaRedirect(completion: @escaping (Result<LatestRelease, Error>) -> Void) {
+        var req = URLRequest(url: latestWebURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        req.httpMethod = "HEAD"
+        req.setValue("SnowPals/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+
+        let delegate = NoRedirectDelegate()
+        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        session.dataTask(with: req) { _, response, error in
+            defer { session.finishTasksAndInvalidate() }
+            if let error {
+                completion(.failure(error))
+                return
+            }
+            guard let http = response as? HTTPURLResponse else {
+                completion(.failure(NSError(domain: "SnowPalsUpdater", code: -1,
+                                            userInfo: [NSLocalizedDescriptionKey: "최신 릴리스 응답을 읽지 못했습니다."])))
+                return
+            }
+            let candidate = http.value(forHTTPHeaderField: "Location") ?? http.url?.absoluteString ?? ""
+            guard let tagName = extractTag(from: candidate) else {
+                completion(.failure(NSError(domain: "SnowPalsUpdater", code: http.statusCode,
+                                            userInfo: [NSLocalizedDescriptionKey: "최신 릴리스 태그를 찾지 못했습니다."])))
+                return
+            }
+            let version = (tagName.hasPrefix("v") || tagName.hasPrefix("V")) ? String(tagName.dropFirst()) : tagName
+            let dmgURL = URL(string: "\(repoBase)/releases/download/\(tagName)/SnowPals-\(version).dmg")
+            let pageURL = URL(string: "\(repoBase)/releases/tag/\(tagName)") ?? latestWebURL
+            completion(.success(LatestRelease(tagName: tagName, version: version, dmgURL: dmgURL, releasePageURL: pageURL)))
+        }.resume()
+    }
+
+    private static func fetchLatestViaAPI(completion: @escaping (Result<LatestRelease, Error>) -> Void) {
         var req = URLRequest(url: latestAPI, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         req.setValue("SnowPals/\(currentVersion)", forHTTPHeaderField: "User-Agent")
@@ -45,8 +108,11 @@ enum ReleaseChecker {
                 return
             }
             if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                let message = http.statusCode == 403
+                    ? "GitHub 요청 제한(HTTP 403) · 잠시 후 다시 시도해주세요."
+                    : "GitHub 응답 오류 (HTTP \(http.statusCode))"
                 let err = NSError(domain: "SnowPalsUpdater", code: http.statusCode,
-                                  userInfo: [NSLocalizedDescriptionKey: "GitHub 응답 오류 (HTTP \(http.statusCode))"])
+                                  userInfo: [NSLocalizedDescriptionKey: message])
                 DispatchQueue.main.async { completion(.failure(err)) }
                 return
             }
@@ -61,8 +127,7 @@ enum ReleaseChecker {
             }
 
             let version = (tagName.hasPrefix("v") || tagName.hasPrefix("V")) ? String(tagName.dropFirst()) : tagName
-            let htmlURL = (json["html_url"] as? String).flatMap(URL.init(string:))
-                ?? URL(string: "https://github.com/juhee200/snow-pals/releases/latest")!
+            let htmlURL = (json["html_url"] as? String).flatMap(URL.init(string:)) ?? latestWebURL
             let assets = json["assets"] as? [[String: Any]] ?? []
             var dmgURL: URL?
             for asset in assets {
