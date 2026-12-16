@@ -274,6 +274,52 @@
       word-break: keep-all;
     }
 
+    /* Subtle Footer Download Counter */
+    .footer-stats {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .footer-stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 13px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-cloud);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-decoration: none;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.18s ease, color 0.18s ease;
+    }
+
+    .footer-stat-pill:hover {
+      border-color: var(--accent-hover);
+      color: var(--text-soft);
+    }
+
+    .footer-stat-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #4CC38A;
+      flex-shrink: 0;
+    }
+
+    .footer-stat-num {
+      color: #2B6EA6;
+      font-weight: 700;
+    }
+
+    .footer-stat-split {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
     /* Hero 10-Second Zero-Warning Quick Install Card */
     .hero-quick-install {
       max-width: 720px;
@@ -1448,6 +1494,14 @@
     </section>
 
     <footer>
+      <div class="footer-stats">
+        <a class="footer-stat-pill" href="https://github.com/juhee200/snow-pals/releases" target="_blank" rel="noopener">
+          <span class="footer-stat-dot" aria-hidden="true"></span>
+          <span data-i18n="statDownloadsLabel">Downloads</span>
+          <span class="footer-stat-num" id="stat-downloads-total">227</span>
+          <span class="footer-stat-split" id="stat-downloads-split">(Win 156 · Mac 71)</span>
+        </a>
+      </div>
       <div class="footer-links">
         <a href="https://github.com/juhee200/snow-pals" target="_blank" rel="noopener">GitHub Repository</a>
         <a href="https://github.com/juhee200/snow-pals/releases" target="_blank" rel="noopener" data-i18n="allReleases">All Releases</a>
@@ -1464,6 +1518,7 @@
       en: {
         heroTitle: 'Falling Snow &amp; <span class="hero-highlight">Walking Pals</span><br />on Your Desktop Windows',
         heroDesc: "Snow gently piles up on your open windows while adorable friends stroll across the rooftops. Lightweight, click-through, and requires no permissions.",
+        statDownloadsLabel: "Downloads",
         downloadMacBtn: "Download for macOS (.dmg)",
         downloadWinBtn: "Download for Windows (.exe)",
         metaNote: "macOS 13+ (Apple Silicon & Intel) · Windows 10/11 (x64, ~2.8 MB) · Free · No coding tools required",
@@ -1537,6 +1592,7 @@
       ko: {
         heroTitle: '화면 위에 내리는 눈과<br />창 위를 걷는 <span class="hero-highlight">귀여운 친구들</span>',
         heroDesc: "열어 둔 창 윗변과 작업표시줄/Dock 위에 포근하게 눈이 쌓이고, 귀여운 캐릭터들이 창 위를 걸어 다닙니다. 가볍고 클릭을 방해하지 않으며, 권한 요청도 없습니다.",
+        statDownloadsLabel: "누적 다운로드",
         downloadMacBtn: "macOS용 다운로드 (.dmg)",
         downloadWinBtn: "Windows용 다운로드 (.exe)",
         metaNote: "macOS 13+ (Apple Silicon & Intel) · Windows 10/11 (x64, ~2.8 MB) · 무료 · 설치 프로그램/개발도구 불필요",
@@ -1668,24 +1724,113 @@
       });
     }
 
-    fetch("https://api.github.com/repos/juhee200/snow-pals/releases/latest")
-      .then(r => r.ok ? r.json() : null)
-      .then(rel => {
-        if (!rel || !rel.tag_name) return;
-        latestVersion = rel.tag_name;
-        document.getElementById("version-badge").textContent = `macOS & Windows · ${latestVersion}`;
-        const assets = rel.assets || [];
-        const dmg = assets.find(a => a.name && a.name.endsWith(".dmg"));
-        const exe = assets.find(a => a.name && a.name.endsWith(".exe"));
-        if (dmg && dmg.browser_download_url) {
-          document.getElementById("download-mac-btn").href = dmg.browser_download_url;
+    const FALLBACK_STATS = { total: 227, win: 156, mac: 71 };
+    let currentStats = { ...FALLBACK_STATS };
+
+    function animateNumber(el, target) {
+      if (!el) return;
+      const start = parseInt((el.textContent || "0").replace(/[^0-9]/g, ""), 10) || 0;
+      if (start === target) {
+        el.textContent = target.toLocaleString();
+        return;
+      }
+      const duration = 550;
+      const t0 = performance.now();
+      function step(now) {
+        const p = Math.min(1, (now - t0) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = Math.round(start + (target - start) * eased).toLocaleString();
+        if (p < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function renderStats(stats, animate) {
+      currentStats = {
+        total: Math.max(FALLBACK_STATS.total, stats.total || 0),
+        win: Math.max(FALLBACK_STATS.win, stats.win || 0),
+        mac: Math.max(FALLBACK_STATS.mac, stats.mac || 0)
+      };
+      const totalEl = document.getElementById("stat-downloads-total");
+      const splitEl = document.getElementById("stat-downloads-split");
+      if (animate) {
+        animateNumber(totalEl, currentStats.total);
+      } else {
+        if (totalEl) totalEl.textContent = currentStats.total.toLocaleString();
+      }
+      if (splitEl) {
+        splitEl.textContent = `(Win ${currentStats.win.toLocaleString()} · Mac ${currentStats.mac.toLocaleString()})`;
+      }
+    }
+
+    (function loadLiveGitHubStats() {
+      const CACHE_KEY = "snowpals_gh_stats_v1";
+      const CACHE_TTL = 30 * 60 * 1000;
+      let cached = null;
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.ts && (Date.now() - parsed.ts < CACHE_TTL)) cached = parsed;
         }
-        if (exe && exe.browser_download_url) {
-          document.getElementById("download-win-btn").href = exe.browser_download_url;
+      } catch (_) {}
+
+      if (cached) {
+        if (cached.latestVersion) {
+          latestVersion = cached.latestVersion;
+          document.getElementById("version-badge").textContent = `macOS & Windows · ${latestVersion}`;
+          if (cached.dmgUrl) document.getElementById("download-mac-btn").href = cached.dmgUrl;
+          if (cached.exeUrl) document.getElementById("download-win-btn").href = cached.exeUrl;
+          updateDownloadLabels();
         }
-        updateDownloadLabels();
-      })
-      .catch(() => {});
+        renderStats(cached, false);
+        return;
+      }
+
+      renderStats(FALLBACK_STATS, false);
+
+      fetch("https://api.github.com/repos/juhee200/snow-pals/releases?per_page=100")
+        .then(r => r.ok ? r.json() : null)
+        .catch(() => null)
+        .then(releases => {
+          if (!Array.isArray(releases) || releases.length === 0) return;
+          const next = { ...FALLBACK_STATS, ts: Date.now() };
+          let total = 0, win = 0, mac = 0;
+          for (const rel of releases) {
+            for (const a of (rel.assets || [])) {
+              const count = Number(a.download_count) || 0;
+              total += count;
+              const name = (a.name || "").toLowerCase();
+              if (name.endsWith(".exe")) win += count;
+              else if (name.endsWith(".dmg")) mac += count;
+            }
+          }
+          next.total = total;
+          next.win = win;
+          next.mac = mac;
+
+          const latest = releases[0];
+          if (latest && latest.tag_name) {
+            latestVersion = latest.tag_name;
+            next.latestVersion = latestVersion;
+            document.getElementById("version-badge").textContent = `macOS & Windows · ${latestVersion}`;
+            const assets = latest.assets || [];
+            const dmg = assets.find(a => a.name && a.name.endsWith(".dmg"));
+            const exe = assets.find(a => a.name && a.name.endsWith(".exe"));
+            if (dmg && dmg.browser_download_url) {
+              next.dmgUrl = dmg.browser_download_url;
+              document.getElementById("download-mac-btn").href = dmg.browser_download_url;
+            }
+            if (exe && exe.browser_download_url) {
+              next.exeUrl = exe.browser_download_url;
+              document.getElementById("download-win-btn").href = exe.browser_download_url;
+            }
+            updateDownloadLabels();
+          }
+          renderStats(next, true);
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch (_) {}
+        });
+    })();
 
     applyOS(isWindowsVisitor ? "win" : "mac");
     applyLang(currentLang);
